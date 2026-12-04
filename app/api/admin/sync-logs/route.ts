@@ -19,5 +19,14 @@ export async function GET(req: NextRequest) {
     .limit(100);
 
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true, data: data || [] });
+  const targets = [
+    ["Pluviométrie", "observations_pluvio", "station_id"],
+    ["Piézométrie", "observations_piezo", "piezometre_id"],
+    ["Limnimétrie", "observations_limni", "station_id"],
+  ];
+  const missingParents = await Promise.all(targets.map(async ([module, table, column]) => {
+    const result = await supabaseAdmin.from(table).select("id", { count: "exact", head: true }).is(column, null);
+    return { module, count: result.error ? null : result.count };
+  }));
+  return NextResponse.json({ ok: true, data: data || [], missingParents });
 }

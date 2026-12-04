@@ -32,7 +32,7 @@ export default function PiezoReferenceComparison() {
       const response = await authFetch("/api/dashboard/module?module=piezometrie", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok || payload?.ok === false) throw new Error(payload?.error || "Lecture des observations impossible.");
-      setRows(Array.isArray(payload?.data) ? payload.data : []);
+      setRows(Array.isArray(payload?.referenceComparisons) ? payload.referenceComparisons : Array.isArray(payload?.data) ? payload.data : []);
     } catch (e: any) { setError(e?.message || "Lecture des observations impossible."); }
     finally { setLoading(false); }
   }

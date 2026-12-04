@@ -9,7 +9,7 @@ export type SyncResult = {
   mode?:"full"|"incremental"; filterFrom?:string|null; totalReported?:number|null; linked?:number; unresolvedParents?:number; error?:string; details?:string[];
 };
 
-const ENGINE_REVISION="v5.2.1";
+const ENGINE_REVISION="v5.2.2";
 const VALUE_KEY:Record<string,string>={observations_pluvio:"pluie_24h_mm",observations_piezo:"niveau_statique",observations_limni:"hauteur_eau"};
 
 async function writeSyncLog(result:SyncResult,message:string,apiUrl?:string){const payload:Record<string,any>={module:result.module,source:result.source,nb_enregistrements:result.upserted,statut:result.status,message,fetched_count:result.fetched,mapped_count:result.mapped,skipped_count:result.skipped,upserted_count:result.upserted,page_count:result.pages,duration_ms:result.durationMs,api_url:apiUrl||null};try{const{error}=await supabaseAdmin.from("sync_log").insert(payload);if(!error)return;}catch(_){}try{await supabaseAdmin.from("sync_log").insert({module:result.module,source:result.source,nb_enregistrements:result.upserted,statut:result.status,message});}catch(_){}}
@@ -59,23 +59,32 @@ async function upsertParentRegistry(table:string,rows:any[]){
 
 async function enrichFromParent(table:string,rows:any[]){
   const parentIds=Array.from(new Set(rows.map(r=>r.source_parent_id).filter(Boolean)));
-  if(!parentIds.length)return{rows,linked:0,unresolved:rows.length,registryLinked:0};
+
   let parentTable="",idField="",codeField="",module:HydroModule|null=null;
   if(table==="observations_pluvio"){parentTable="stations_pluvio";idField="station_id";codeField="code_station";module="pluviometrie";}
   else if(table==="observations_piezo"){parentTable="piezometres";idField="piezometre_id";codeField="code_piezo";module="piezometrie";}
   else if(table==="observations_limni"){parentTable="stations_limni";idField="station_id";codeField="code_station";module="limnimetrie";}
   else return{rows,linked:0,unresolved:0,registryLinked:0};
+  if(!parentIds.length)return{rows,linked:0,unresolved:rows.length,registryLinked:0};
   try{
-    const{data,error}=await supabaseAdmin.from(parentTable).select(`id,source_entry_id,${codeField}`).in("source_entry_id",parentIds);
-    const parents=(!error&&data?data:[]) as any[];
+    const parents:any[]=[];
+    for(let i=0;i<parentIds.length;i+=100){
+      const {data,error}=await supabaseAdmin.from(parentTable).select(`id,source_entry_id,${codeField}`).in("source_entry_id",parentIds.slice(i,i+100));
+      if(error)throw error;
+      parents.push(...(data||[]));
+    }
     const parentMap=new Map(parents.map(p=>[String(p.source_entry_id||""),p]));
     const missingIds=parentIds.filter(id=>!parentMap.has(String(id)));
     let registryMap=new Map<string,any>();
     if(missingIds.length){
-      try{
-        const{data:reg,error:regError}=await supabaseAdmin.from("epicollect_parent_registry").select("source_parent_id,code_site,commune,localite").eq("module",module).in("source_parent_id",missingIds);
-        if(!regError&&reg)registryMap=new Map((reg as any[]).map(r=>[String(r.source_parent_id||""),r]));
-      }catch(_){}
+      for (let offset = 0; offset < missingIds.length; offset += 100) {
+        const batch = missingIds.slice(offset, offset + 100);
+        const { data, error } = await supabaseAdmin.from("epicollect_parent_registry")
+          .select("source_parent_id,code_site,commune,localite")
+          .eq("module", module).in("source_parent_id", batch);
+        if (error) throw error;
+        for (const parent of data || []) registryMap.set(String(parent.source_parent_id), parent);
+      }
     }
     let linked=0,unresolved=0,registryLinked=0;
     for(const row of rows){
@@ -96,7 +105,7 @@ async function enrichFromParent(table:string,rows:any[]){
       unresolved++;
     }
     return{rows,linked,unresolved,registryLinked};
-  }catch{return{rows,linked:0,unresolved:rows.length,registryLinked:0};}
+  }catch(error){throw new Error("Lecture des fiches parentes impossible : "+(error instanceof Error ? error.message : "erreur du registre"));}
 }
 
 
@@ -119,9 +128,9 @@ export async function syncTable(source:EpicollectSource,table:string,mapper:(e:a
     const mapped=fetched.entries.map(mapper).filter(Boolean);const rejects:{entry:any;reason:string}[]=[];const valid:any[]=[];for(const row of mapped){const reason=validateRow(table,row);if(reason)rejects.push({entry:row,reason});else valid.push(row);}await storeRejects(source,table,rejects);
     const registryWrite=await upsertParentRegistry(table,valid);
     const enriched=await enrichFromParent(table,valid);const written=await upsertResilient(table,enriched.rows);await reconcileFullDataset(table,enriched.rows);const skipped=fetched.entries.length-valid.length+written.errors.length;
-    const writeIncomplete=written.errors.length>0;
     const registryError=registryWrite.error;
-    const result:SyncResult={...base,status:writeIncomplete?"error":"success",fetched:fetched.entries.length,mapped:mapped.length,skipped,rejected:rejects.length+written.errors.length,upserted:written.upserted,pages:fetched.pages,durationMs:Date.now()-started,mode,filterFrom:lastSync,totalReported:fetched.totalReported,linked:enriched.linked,unresolvedParents:enriched.unresolved,error:writeIncomplete?`Synchronisation partielle : ${written.errors.length} rejet(s) SQL. Consultez les détails.`:undefined,details:[...(written.errors.slice(0,20)),...(registryError?[`Registre parents : ${registryError}`]:[]),`Registre parents : ${registryWrite.upserted} UUID traité(s) ; liaisons via registre=${enriched.registryLinked}.`,`Historique Epicollect conservé : aucune suppression automatique des fiches parents/enfants.`]};
+    const writeIncomplete=skipped>0 || written.errors.length>0 || Boolean(registryError) || enriched.unresolved>0;
+    const result:SyncResult={...base,status:writeIncomplete?"error":"success",fetched:fetched.entries.length,mapped:mapped.length,skipped,rejected:rejects.length+written.errors.length,upserted:written.upserted,pages:fetched.pages,durationMs:Date.now()-started,mode,filterFrom:lastSync,totalReported:fetched.totalReported,linked:enriched.linked,unresolvedParents:enriched.unresolved,error:writeIncomplete?`Synchronisation partielle : ${skipped} entrée(s) non intégrée(s), ${written.errors.length} rejet(s) SQL, ${enriched.unresolved} parent(s) non résolu(s)${registryError?"; erreur du registre parents":""}. Consultez les détails.`:undefined,details:[...(written.errors.slice(0,20)),...(registryError?[`Registre parents : ${registryError}`]:[]),`Registre parents : ${registryWrite.upserted} UUID traité(s) ; liaisons via registre=${enriched.registryLinked}.`,`Historique Epicollect conservé : aucune suppression automatique des fiches parents/enfants.`]};
     const note=`engine=${ENGINE_REVISION}; ${source.libelle}: ${written.upserted}/${fetched.entries.length} intégré(s), ${rejects.length} donnée(s) non exploitable(s), ${written.errors.length} rejet(s) SQL, liés_parent=${enriched.linked}, via_registre=${enriched.registryLinked}, parents_non_resolus=${enriched.unresolved}, registre_upsert=${registryWrite.upserted}, mode=${mode}, pages=${fetched.pages}, per_page=${fetched.perPage}, total_api=${fetched.totalReported??"?"}, retries=${fetched.retries}, historique_conserve=oui.`;
     await writeSyncLog(result,note,source.api_url);return result;
   }catch(error:any){const result:SyncResult={...base,status:"error",durationMs:Date.now()-started,error:error.message||"Erreur inconnue"};await writeSyncLog(result,`engine=${ENGINE_REVISION}; ${result.error}`,source.api_url);return result;}
