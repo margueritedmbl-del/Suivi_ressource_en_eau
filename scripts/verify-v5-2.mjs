@@ -11,7 +11,7 @@ for(const token of ['PZ-DMB-DBN-001','PZ-DMB-SIN-001','CE-KLK-006_R-TNKA-PNT','T
   if(!files.some(f=>fs.existsSync(f)&&fs.readFileSync(f,'utf8').includes(token))) throw new Error(`Élément V5.2 absent: ${token}`);
 }
 const sync=fs.readFileSync(new URL('../services/epicollect/syncTable.ts',import.meta.url),'utf8');
-for(const token of ['v5.2.1','epicollect_parent_registry','registryLinked','Historique Epicollect conservé']) if(!sync.includes(token)) throw new Error(`Moteur V5.2.1 incomplet: ${token}`);
+for(const token of ['v'+pkg.version,'epicollect_parent_registry','registryLinked','Historique Epicollect conservé']) if(!sync.includes(token)) throw new Error(`Moteur v${pkg.version} incomplet: ${token}`);
 const m34=fs.readFileSync(new URL('../database/34_REPAIR_PARENT_HISTORY_V5_2_1.sql',import.meta.url),'utf8');
 for(const token of ['epicollect_parent_registry','snapshot_csv_2026-08-18','PZ-DMB-DBN-001','create or replace view public.v_pluviometrie_dashboard_v50']) if(!m34.includes(token)) throw new Error(`Migration 34 incomplète: ${token}`);
 const parentRows=(m34.match(/'snapshot_csv_2026-08-18'\)/g)||[]).length;

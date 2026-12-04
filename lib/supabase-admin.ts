@@ -35,7 +35,6 @@ export function getSupabaseServiceRoleStatus() {
     isLegacyServiceRoleJwt,
     isNewSecretKey,
     isAnon,
-    prefix: serviceRoleKey ? `${serviceRoleKey.slice(0, 12)}...` : "",
   };
 }
 
