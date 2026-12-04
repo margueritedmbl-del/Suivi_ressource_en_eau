@@ -69,11 +69,25 @@ async function loadFromView(module: HydroModule) {
   return { rows: valid, rejected, error: "" };
 }
 
+// Read every page; PostgREST may cap responses below the requested limit.
+async function readAllRows(table: string, orderKey: string) {
+  const rows: HydroRow[] = [];
+  const size = 500;
+  for (let offset = 0; ; offset += size) {
+    const { data, error } = await supabaseAdmin.from(table).select("*").order(orderKey, { ascending: true }).range(offset, offset + size - 1);
+    if (error) return { data: [] as HydroRow[], error };
+    rows.push(...(data || []));
+    if (!data?.length) return { data: rows, error: null };
+    // Advance by actual returned length if the server applies a smaller cap.
+    offset += data.length - size;
+  }
+}
+
 async function loadFromRaw(module: HydroModule) {
   const cfg = HYDRO_CFG[module];
   const [obsRes, stationRes] = await Promise.all([
-    supabaseAdmin.from(cfg.observationTable).select("*").limit(20000),
-    supabaseAdmin.from(cfg.stationTable).select("*").limit(5000),
+    readAllRows(cfg.observationTable, "id"),
+    readAllRows(cfg.stationTable, "id"),
   ]);
   if (obsRes.error) return { rows: [] as HydroRow[], rejected: 0, error: obsRes.error.message };
   const stations = stationRes.data || [];
