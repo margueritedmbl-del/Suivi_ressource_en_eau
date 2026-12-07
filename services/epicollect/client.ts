@@ -24,9 +24,9 @@ function sleep(ms:number){return new Promise(r=>setTimeout(r,ms));}
 async function throttleRequests(minDelayMs:number){const now=Date.now();const nextAt=globalRateState.__psoreEpicollectNextRequestAt||0;if(nextAt>now)await sleep(nextAt-now);globalRateState.__psoreEpicollectNextRequestAt=Date.now()+minDelayMs;}
 function parseRetryAfter(value:string|null){if(!value)return null;const seconds=Number(value);if(Number.isFinite(seconds)&&seconds>=0)return Math.ceil(seconds*1000);const when=Date.parse(value);return Number.isFinite(when)?Math.max(0,when-Date.now()):null;}
 function jitter(ms:number){return ms+Math.floor(Math.random()*Math.max(250,Math.round(ms*.2)));}
-function asAbsoluteUrl(value:string,base:URL){return value.startsWith("http")?value:new URL(value,base.origin).toString();}
+function asAbsoluteUrl(value:string,base:URL){return value.startsWith("http")?value:new URL(value,base).toString();}
 function nextFromPayload(payload:any){const meta=payload?.meta||payload?.data?.meta||{};const links=payload?.links||payload?.data?.links||{};return links?.next||meta?.next||meta?.next_page_url||payload?.next_page_url||payload?.next||null;}
-function pageInfo(payload:any){const meta=payload?.meta||payload?.data?.meta||{};return{current:Number(meta?.current_page||payload?.current_page||0),last:Number(meta?.last_page||payload?.last_page||0),total:Number.isFinite(Number(meta?.total))?Number(meta.total):null};}
+function pageInfo(payload:any){const meta=payload?.meta||payload?.data?.meta||{};return{current:Number(meta?.current_page||payload?.current_page||0),last:Number(meta?.last_page||payload?.last_page||0),total:meta?.total!=null&&Number.isFinite(Number(meta.total))?Number(meta.total):null};}
 function isEntriesLimitError(status:number,body:string){const n=body.toLowerCase();return status===400&&(n.includes("ec5_335")||n.includes("max allowed entries limit exceeded")||n.includes("lower `per_page`")||n.includes("lower per_page"));}
 function isRateLimitError(status:number,body:string){const n=body.toLowerCase();return status===429||n.includes("ec5_255")||n.includes("too many requests");}
 function isTransientServerError(status:number){return [408,425,500,502,503,504].includes(status);}
@@ -70,15 +70,20 @@ export async function fetchEpicollectEntries(url:string,options:EpicollectFetchO
   const entries:any[]=[];const requestedUrls:string[]=[];const seen=new Set<string>();const stats:PageFetchStats={retries:0,rateLimitWaitMs:0};let next:string|null=url;let pageCounter=0;let lastUrl=url;let totalReported:number|null=null;
   while(next&&pageCounter<maxPages){
     const u=new URL(next);if(!u.searchParams.has("page")&&pageCounter>0)u.searchParams.set("page",String(pageCounter+1));
-    const seenUrl=new URL(u.toString());seenUrl.searchParams.delete("per_page");const seenKey=seenUrl.toString();if(seen.has(seenKey))break;seen.add(seenKey);
+    const seenUrl=new URL(u.toString());seenUrl.searchParams.delete("per_page");const seenKey=seenUrl.toString();if(seen.has(seenKey))throw new Error("Pagination Epicollect circulaire : collecte incomplète.");seen.add(seenKey);
     const page=await fetchPageWithAdaptiveLimit(u,effectivePerPage,retryOptions,stats);effectivePerPage=page.perPage;requestedUrls.push(page.requestUrl);lastUrl=page.requestUrl;pageCounter++;
     const payload=page.payload;const pageEntries=extractEntries(payload);entries.push(...pageEntries);const info=pageInfo(payload);if(info.total!==null)totalReported=info.total;
     const payloadNext=nextFromPayload(payload);if(payloadNext){const nextUrl=new URL(asAbsoluteUrl(String(payloadNext),u));nextUrl.searchParams.set("per_page",String(effectivePerPage));next=nextUrl.toString();continue;}
     if(info.last&&info.current&&info.current<info.last){u.searchParams.set("page",String(info.current+1));u.searchParams.set("per_page",String(effectivePerPage));next=u.toString();continue;}
-    if(pageEntries.length>=effectivePerPage){u.searchParams.set("page",String(pageCounter+1));u.searchParams.set("per_page",String(effectivePerPage));next=u.toString();continue;}
+    if(!info.last&&pageEntries.length>=effectivePerPage){u.searchParams.set("page",String(pageCounter+1));u.searchParams.set("per_page",String(effectivePerPage));next=u.toString();continue;}
     next=null;
   }
   if(pageCounter>=maxPages&&next)throw new Error(`Synchronisation arrêtée : limite de ${maxPages} pages atteinte.`);
+  if(totalReported!==null && entries.length!==totalReported){
+    throw new Error(`Collecte Epicollect incomplète : ${entries.length} entrées reçues sur ${totalReported} annoncées.`);
+  }
+  const ids=entries.map(entry=>entry?.ec5_uuid).filter(Boolean);
+  if(new Set(ids).size!==ids.length)throw new Error("Pagination Epicollect instable : UUID répété entre les entrées.");
   return{entries,pages:pageCounter,requestedUrls,firstUrl:requestedUrls[0]||url,lastUrl,perPage:effectivePerPage,retries:stats.retries,rateLimitWaitMs:stats.rateLimitWaitMs,totalReported};
 }
 
