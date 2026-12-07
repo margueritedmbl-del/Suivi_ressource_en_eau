@@ -57,7 +57,7 @@ async function operationalCutoff() {
 
 async function loadFromView(module: HydroModule) {
   const cfg = HYDRO_CFG[module];
-  const { data, error } = await supabaseAdmin.from(cfg.view).select("*").limit(20000);
+  const { data, error } = await readAllRows(cfg.view, "id");
   if (error) return { rows: [] as HydroRow[], error: error.message };
   const valid: HydroRow[] = [];
   let rejected = 0;
@@ -73,13 +73,13 @@ async function loadFromView(module: HydroModule) {
 async function readAllRows(table: string, orderKey: string) {
   const rows: HydroRow[] = [];
   const size = 500;
-  for (let offset = 0; ; offset += size) {
+  for (let offset = 0; ; ) {
     const { data, error } = await supabaseAdmin.from(table).select("*").order(orderKey, { ascending: true }).range(offset, offset + size - 1);
     if (error) return { data: [] as HydroRow[], error };
     rows.push(...(data || []));
     if (!data?.length) return { data: rows, error: null };
     // Advance by actual returned length if the server applies a smaller cap.
-    offset += data.length - size;
+    offset += data.length;
   }
 }
 
@@ -108,7 +108,8 @@ export async function loadHydroRows(module: HydroModule) {
   if (!hasSupabaseAdminEnv()) return { rows: [] as HydroRow[], historicalRows: [] as HydroRow[], source: "En attente configuration Supabase", rejected: 0, network: networkTotal(module), cutoff: "" };
   const cutoff = await operationalCutoff();
   // V5.2 : les tables brutes + relation parent/enfant sont la source canonique. Les vues restent un secours.
-  const [raw, view] = await Promise.all([loadFromRaw(module), loadFromView(module)]);
+  const raw = await loadFromRaw(module);
+  const view = raw.error && !raw.rows.length ? await loadFromView(module) : { rows: [], rejected: 0, error: "" };
   let historicalRows = raw.rows;
   let rejected = raw.rejected || 0;
   let source = "Supabase — parents/enfants rapprochés du référentiel canonique V5.2";
@@ -133,7 +134,7 @@ export async function loadHydroRows(module: HydroModule) {
 export async function loadOfficialStations(module: HydroModule) {
   if (!hasSupabaseAdminEnv()) return [] as HydroRow[];
   const cfg = HYDRO_CFG[module];
-  const { data } = await supabaseAdmin.from(cfg.stationTable).select("*").limit(5000);
+  const { data } = await readAllRows(cfg.stationTable, "id");
   const byCode = new Map<string, HydroRow>();
   for (const r of data || []) {
     const meta = resolveStation(module,{code:r[cfg.codeField],locality:r.village||r.localite||r.nom_station||r.cours_eau}).meta;
