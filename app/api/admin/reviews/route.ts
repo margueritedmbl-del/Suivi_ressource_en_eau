@@ -11,6 +11,14 @@ const targets:Record<string,string[]>={
   points_eau:["points_eau","code_pe,date_collecte,type_ouvrage"]
 }
 const reply=(data:object,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store"}})
+export async function GET(req:NextRequest){
+  const auth=await requireApiRole(req,[ROLE_ADMIN,ROLE_SUPER_ADMIN])
+  if(auth.response)return auth.response
+  const host=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL||"https://example.invalid").hostname
+  const project=host.match(/^([a-z0-9]{20})\.supabase\.co$/)?.[1]??null
+  const result=await db.from("psore_reviews").select("id",{head:true,count:"exact"})
+  return reply({project,registry:result.error?result.error.code||"indisponible":"ok"})
+}
 export async function POST(req:NextRequest){
   const auth=await requireApiRole(req,[ROLE_ADMIN,ROLE_SUPER_ADMIN])
   if(auth.response)return auth.response
@@ -22,7 +30,7 @@ export async function POST(req:NextRequest){
   if(current.error)return reply({error:"Lecture impossible."},503)
   if(!current.data)return reply({error:"Identifiant introuvable dans ce module."},404)
   const history=await db.from("psore_reviews").select("*").eq("module",module).eq("source_id",source_id).order("reviewed_at",{ascending:false}).limit(100)
-  if(history.error)return reply({error:"Registre indisponible."},503)
+  if(history.error)return reply({error:"Registre indisponible. Code "+(history.error.code||"inconnu")},503)
   const previous_id=history.data[0]?.id??null
   if(b.action==="read")return reply({original:current.data,history:history.data,previous_id})
   if(b.action!=="save"||!["Provisoire","Validé","À vérifier","Rejeté"].includes(b.status)||typeof b.reason!=="string"||!b.reason.trim()||b.reason.length>1000||typeof b.proposal!=="string"||b.proposal.length>500)return reply({error:"Décision ou justification invalide."},400)

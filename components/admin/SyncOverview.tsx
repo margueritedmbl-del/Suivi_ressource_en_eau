@@ -56,6 +56,10 @@ export default function SyncOverview(){
 }
 
 function Review(){
+  const [health,setHealth]=useState<{project:string|null,registry:string}|null>(null)
+  useEffect(()=>{
+    authFetch("/api/admin/reviews").then(r=>r.ok?r.json():null).then(setHealth).catch(()=>setHealth(null))
+  },[])
   const [module,setModule]=useState("pluviometrie")
   const [id,setId]=useState("")
   const [record,setRecord]=useState<any>(null)
@@ -77,6 +81,7 @@ function Review(){
     finally{setBusy(false)}
   }
   return <details><summary>Validation et historique des corrections</summary>
+    <p>Projet Supabase · {health?.project||"non identifié"} · Registre · {health?.registry||"état inconnu"}</p>
     <p>Les décisions et propositions restent dans le registre. Elles ne changent ni la source ni les statistiques publiées.</p>
     <fieldset disabled={busy}>
       <label>Module <select value={module} onChange={e=>{setModule(e.target.value);setRecord(null);setMessage("")}}>{Object.entries(labels).map(([m,n])=><option key={m} value={m}>{n}</option>)}</select></label>
