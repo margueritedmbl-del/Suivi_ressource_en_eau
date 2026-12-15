@@ -1,0 +1,20 @@
+const fs=require('fs'),ts=require('typescript'),assert=require('assert/strict'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
+function load(file,mocks={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(n=>n in mocks?mocks[n]:require(n),m,m.exports);return m.exports;}
+const {audit}=load("lib/surveillance.ts")
+const base={station_id:1,source_parent_id:"a",date_observation:"2026-12-14",pluie_24h_mm:0,hauteur_eau:2}
+const check=(rows,field="pluie_24h_mm")=>audit(rows.map((r,i)=>({...base,source_entry_id:String(i),...r})),[{id:1,code_station:"A",source_entry_id:"a"}],["A","B"],"2026-12-15",field)
+const r=check([{}, {},{date_observation:"2026-02-30"},{station_id:null},{source_parent_id:"wrong"},{date_observation:"2026-12-16",pluie_24h_mm:-2}])
+assert.equal(r.orphan,1)
+assert.equal(r.mismatch,1)
+assert.equal(r.dates,2)
+assert.equal(r.values,1)
+assert.equal(r.stations[0].received,1)
+assert.equal(r.stations[1].last,"")
+assert.equal(check([{},{}]).duplicates,1)
+assert.equal(check([{periode:"matin"},{periode:"soir"},{periode:"soir"}],"hauteur_eau").stations[0].received,2)
+assert.equal(check([{date_observation:"2026-11-15"},{date_observation:"2026-11-14"},{date_observation:"2026-12-15"}]).stations[0].received,1)
+assert.equal(audit([{latitude:91,longitude:2}],[],[],"2026-12-15","coordinates").values,1)
+console.log("OK surveillance")
+const outlier=check(Array.from({length:22},(_,i)=>({date_observation:"2026-11-"+(i+1).toString().padStart(2,"0"),pluie_24h_mm:i===21?900:i+1})))
+assert.equal(outlier.extremes,1)
+assert.equal(outlier.alerts[0].id,"21")
