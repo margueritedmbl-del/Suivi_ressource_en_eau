@@ -16,8 +16,8 @@ export async function GET(req:NextRequest){
   if(auth.response)return auth.response
   const host=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL||"https://example.invalid").hostname
   const project=host.match(/^([a-z0-9]{20})\.supabase\.co$/)?.[1]??null
-  const result=await db.from("psore_reviews").select("id",{head:true,count:"exact"})
-  return reply({project,registry:result.error?result.error.code||"indisponible":"ok"})
+  const result=await db.from("psore_reviews").select("id,source_id,reviewed_at").limit(1)
+  return reply({project,registry:result.error?result.error.code||"indisponible":Array.isArray(result.data)?"accessible":"indisponible"})
 }
 export async function POST(req:NextRequest){
   const auth=await requireApiRole(req,[ROLE_ADMIN,ROLE_SUPER_ADMIN])
