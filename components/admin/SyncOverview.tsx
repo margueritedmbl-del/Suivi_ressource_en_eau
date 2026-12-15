@@ -37,7 +37,7 @@ export default function SyncOverview(){
         <td>{!a?"Indisponible":status==="error"||!last||Date.now()-Date.parse(last)>36*3600000?"Synchronisation à vérifier":
           a.extremes||a.orphan||a.mismatch||a.unknown||a.missingId||a.dates||a.values||a.duplicates||a.stations.some(s=>s.received<s.expected)?"À examiner":
           sourceCount==null||displayed==null?"Comparaison incomplète":sourceCount!==a.total||displayed!==a.total?"Écart de volume":"Volumes concordants"}</td></tr>)}</tbody></table></div>
-      <p>Epicollect5 indique le volume lu si la dernière tentative était complète et réussie. Un tiret indique une donnée indisponible. Les filtres de publication peuvent réduire le volume affiché.</p>
+      <p>Epicollect5 indique le dernier volume journalisé si la dernière tentative était complète et réussie. Un tiret indique une donnée indisponible. Les filtres de publication peuvent réduire le volume affiché.</p>
       {report.map(({module,audit:a,sourceCount,displayed})=>a && <details key={module}>
         <summary>{labels[module]} · {a.duplicates} doublons possibles {a.stations.length>0 && "· "+a.stations.filter(x=>!x.last).length+" station(s) sans mesure datée rattachée"}</summary>
         <p>Source moins base {sourceCount==null?"—":sourceCount-a.total} · Base moins accueil {displayed==null?"—":a.total-displayed}</p>
@@ -77,16 +77,19 @@ function Review(){
       if(values)await request("save",{...values,previous_id:record.previous_id,original:record.original})
       setRecord(await request("read"))
       if(values)setMessage("Décision enregistrée.")
-    }catch(e){setRecord(null);setMessage(e instanceof Error?e.message:"Erreur de traitement.")}
+    }catch(e){
+      if(e instanceof Error && e.message.includes("Registre indisponible"))setHealth(h=>h?{...h,registry:"indisponible"}:h)
+      setRecord(null);setMessage(e instanceof Error?e.message:"Erreur de traitement.")}
     finally{setBusy(false)}
   }
   return <details><summary>Validation et historique des corrections</summary>
     <p>Projet Supabase · {health?.project||"non identifié"} · Registre · {health?.registry||"état inconnu"}</p>
+    {health && health.registry!=="accessible" && <p role="alert">Validation suspendue. Vérifier la disponibilité du registre dans le projet de production.</p>}
     <p>Les décisions et propositions restent dans le registre. Elles ne changent ni la source ni les statistiques publiées.</p>
     <fieldset disabled={busy}>
       <label>Module <select value={module} onChange={e=>{setModule(e.target.value);setRecord(null);setMessage("")}}>{Object.entries(labels).map(([m,n])=><option key={m} value={m}>{n}</option>)}</select></label>
       <label> Identifiant de la fiche Epicollect5 <input value={id} onChange={e=>{setId(e.target.value);setRecord(null);setMessage("")}}/></label>
-      <button type="button" disabled={!id.trim()} onClick={()=>processReview()}>Consulter</button>
+      <button type="button" disabled={!id.trim()||health?.registry!=="accessible"} onClick={()=>processReview()}>Consulter</button>
       <p role="status">{message}</p>
       {record && <form key={record.previous_id||"initial"} onSubmit={e=>{e.preventDefault();processReview(Object.fromEntries(new FormData(e.currentTarget)))}}>
         <p>{JSON.stringify(record.original)}</p>
