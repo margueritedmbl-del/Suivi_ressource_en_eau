@@ -18,6 +18,7 @@ const nextConfig = {
   },
   experimental: {
     outputFileTracingIncludes: {
+      '/api/map/atlas': ['./services/atlas/modele.html'],
       '/api/dashboard/points-eau': ['./public/data/points-eau-inventaire.csv'],
       '/api/map/points': ['./public/data/points-eau-inventaire.csv'],
       '/api/export/csv': ['./public/data/points-eau-inventaire.csv'],
