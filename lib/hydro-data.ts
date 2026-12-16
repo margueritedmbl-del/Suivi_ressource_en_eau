@@ -96,7 +96,9 @@ async function loadFromRaw(module: HydroModule) {
   const valid: HydroRow[] = [];
   let rejected = 0;
   for (const r of obsRes.data || []) {
-    const parent = bySource.get(text(r.source_parent_id)) || byId.get(text(r[cfg.stationIdField])) || null;
+    const src = text(r.source_parent_id);
+    const id = text(r[cfg.stationIdField]);
+    const parent = (src && bySource.get(src)) || (id && byId.get(id)) || null;
     const rawCode = parent?.[cfg.codeField] || r[cfg.codeField] || r.code_site;
     const e = enrichWithMeta(module, r, rawCode, parent);
     if (e) valid.push(e); else rejected++;
