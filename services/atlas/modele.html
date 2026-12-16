@@ -6,6 +6,8 @@ LEAFSTYLE
 @media print{body:has(#profiles[open]){height:auto;overflow:visible}body:has(#profiles[open])>*:not(#profiles){display:none!important}#profiles[open]{position:static;max-height:none;overflow:visible;width:100%;print-color-adjust:exact}#profiles button{display:none}#profiles::backdrop{background:white}}
 #labReport{width:min(840px,94vw);max-height:87vh;border:0;border-radius:12px;color:#163c47;font:14px/1.4 system-ui;padding:18px}#labReport::backdrop{background:#1239}#labReport table{width:100%;font-size:13px;border-collapse:collapse}#labReport th{background:#e1f3f2;text-align:left}#labReport td,#labReport th{border-bottom:1px solid #c6d7d9;padding:5px}#labReport .labAlert{color:#a43a0a;font-weight:600}#labReport button{width:auto}
 @media print{body:has(#labReport[open]){height:auto;overflow:visible}body:has(#labReport[open])>*:not(#labReport){display:none!important}#labReport[open]{position:static;width:100%;height:auto;max-height:none;overflow:visible;padding:0;font:11px/1.2 system-ui}#labReport button,#labReport select{display:none}#figure17 svg{width:158mm!important;max-height:121mm;margin:auto}#figure17{break-inside:avoid}#labReport td,#labReport th{padding:2px;font-size:11px}#labReport tr{break-inside:avoid}#labReport::backdrop{background:white}}
+#crossOpen{display:block;margin:12px 0;background:#086e65;color:white}#crossDlg{width:min(960px,95vw);max-height:90vh;border:none;border-radius:12px;color:#143e50;padding:20px;font:14px/1.45 system-ui}#crossDlg::backdrop{background:#1239}#crossDlg h3{color:#076a61}#crossDlg table{border-collapse:collapse;width:100%;font-size:13px}#crossDlg th,#crossDlg td{padding:5px;border-bottom:1px solid #ccd;text-align:left}#crossDlg th{background:#edf6f6}#crossDlg button{width:auto}#crossDlg label{display:block;min-width:0}#crossDlg select,#crossDlg input{display:block;width:100%;min-width:0}.filters18{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}#results18 svg{font:14px system-ui;fill:#164359}
+@media print{body:has(#crossDlg[open]){height:auto;overflow:visible}body:has(#crossDlg[open])>*:not(#crossDlg){display:none!important}#crossDlg[open]{position:static;max-height:none;width:100%;overflow:visible;padding:0;font-size:11px}#crossDlg .actions18,#crossDlg .filters18{display:none}#crossDlg section,#crossDlg tr{break-inside:avoid}#crossDlg td,#crossDlg th{padding:2px;font-size:11px}#crossDlg::backdrop{background:white}}
 </style>
 <aside><img alt="dnh" height="31" style="margin:0 9px 3px 0" src="data:image/png;base64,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"><img alt="enabel" height="31" style="margin:0 9px 3px 0" src="data:image/png;base64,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"><div class="brand">PSORE &nbsp; / &nbsp; PTCS MALI</div><h1>Atlas de Koulikoro</h1><small>4 communes · 18 sous-bassins intersectés<br>Édition de travail du 15 décembre 2026</small>
 <h2>Explorer</h2><select id="area"></select><select id="basin"></select><input type="search" id="find" list="sites" placeholder="Village, ouvrage ou code"><datalist id="sites"></datalist>
@@ -369,6 +371,134 @@ if(labData){
  }
 }
 }
+{
+ const trigger=document.createElement('button')
+ trigger.textContent='Analyse croisée';trigger.id='crossOpen'
+ $('loaded').after(trigger)
+ const dlg=document.createElement('dialog');dlg.id='crossDlg';document.body.append(dlg)
+ const mods=['pluviometrie','limnimetrie','piezometrie'],day=86400000,iso=n=>new Date(n*day).toISOString().slice(0,10)
+ const sets=mods.map(k=>networks.find(n=>n.module===k).series)
+ const number=v=>Number.isFinite(v)?v.toLocaleString('fr-FR',{maximumFractionDigits:3}):'—'
+ const normal=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const daily=(s,i)=>{
+  const groups=new Map(),valid=new Map()
+  for(const r of s.history){
+   const n=Date.parse(r.day)/day
+   if(!groups.has(n))groups.set(n,new Map())
+   const g=groups.get(n),key=i===1?r.period.trim().toLowerCase():''
+   if(!g.has(key))g.set(key,new Set())
+   g.get(key).add(r.value)
+  }
+  for(const [n,g] of groups){
+   if([...g.values()].some(v=>v.size!==1))continue
+   valid.set(n,[...g.values()].reduce((sum,v)=>sum+[...v][0],0)/g.size)
+  }
+  return {valid,groups}
+ }
+ const dailySets=sets.map((list,i)=>list.map(s=>daily(s,i)))
+ const pos=s=>D.piezometres.features.find(f=>f.properties.code===s.short)
+ const lower=Math.min(...sets.flat().map(s=>Date.parse(s.history.at(-1)?.day||generated.slice(0,10))/day))
+ const upper=Date.parse(generated.slice(0,10))/day
+ const rainSites=sets[0].filter(s=>sets.slice(1).every(list=>list.some(t=>normal(t.village)===normal(s.village))))
+ dlg.innerHTML='<div class="actions18"><button id="close18">Fermer</button> <button id="print18">Imprimer / PDF</button> <button id="csv18">CSV journalier</button></div><h2>Analyse croisée · Koulikoro</h2><div class="filters18"><label>Localité commune aux trois réseaux<select id="place18"></select></label><label>Du<input type="date" id="from18" value="'+iso(lower)+'"></label><label>Au<input type="date" id="to18" value="'+iso(upper)+'"></label>'+mods.map((k,i)=>'<label>'+names[k]+'<select id="net18'+i+'"></select></label>').join('')+'</div><div id="results18"></div>'
+ option('place18','Sélection manuelle','')
+ rainSites.forEach(s=>option('place18',s.village,s.village))
+ sets.forEach((list,i)=>list.forEach((s,j)=>option('net18'+i,s.village+' · '+s.code,j)))
+ function samePlace(){
+  const v=$('place18').value
+  if(v)sets.forEach((list,i)=>$('net18'+i).selectedIndex=list.findIndex(s=>normal(s.village)===normal(v)))
+  render18()
+ }
+ const daysOf=(d,start,end)=>[...d.valid].filter(([t])=>t>=start&&t<=end).map(([,v])=>v)
+ const span=vs=>vs.length>=2?Math.max(...vs)-Math.min(...vs):null
+ function pearson(pairs){
+  const n=pairs.length
+  if(n<30)return null
+  const mean=i=>pairs.reduce((a,p)=>a+p[i],0)/n
+  const x=mean(0),y=mean(1)
+  let a=0,b=0,c=0
+  for(const [u,v] of pairs){a+=(u-x)*(v-y);b+=(u-x)**2;c+=(v-y)**2}
+  return b>1e-12&&c>1e-12?a/Math.sqrt(b*c):null
+ }
+ function plot(vals,i,start){
+  const vs=vals.filter(Number.isFinite)
+  if(!vs.length)return ''
+  const lo=Math.min(...vs,i===0?0:Infinity),hi=Math.max(...vs),color=colors[mods[i]]
+  const y=v=>hi===lo?50:10+80*(i===2?v-lo:hi-v)/(hi-lo)
+  const x=j=>80+680*(j+.5)/vals.length
+  let g='<svg viewBox="0 0 780 108" style="width:100%;display:block"><path d="M80 10H760M80 90H760" stroke="#c6d7de"/><text x="3" y="18">'+number(i===2?lo:hi)+'</text><text x="3" y="94">'+number(i===2?hi:lo)+'</text>'
+  vals.forEach((v,j)=>{
+   if(!Number.isFinite(v))return
+   const title='<title>'+iso(start+j)+' · '+number(v)+' '+units[mods[i]]+'</title>'
+   if(i===0)g+='<line x1="'+x(j)+'" x2="'+x(j)+'" y1="90" y2="'+(hi?y(v):90)+'" stroke="'+color+'" stroke-width="'+Math.max(1,Math.min(15,500/vals.length))+'">'+title+'</line>'
+   else if(Number.isFinite(vals[j-1]))g+='<line x1="'+x(j-1)+'" y1="'+y(vals[j-1])+'" x2="'+x(j)+'" y2="'+y(v)+'" stroke="'+color+'" stroke-width="2"/>'
+   g+='<circle cx="'+x(j)+'" cy="'+(i===0&&!hi?90:y(v))+'" r="2" fill="'+color+'">'+title+'</circle>'
+  })
+  return g+'</svg>'
+ }
+ function render18(){
+  const start=Date.parse($('from18').value)/day,end=Date.parse($('to18').value)/day,n=end-start+1
+  $('csv18').disabled=true
+  if(!Number.isFinite(n)||n<1||n>3660||end>upper){$('results18').textContent='Choisir une période valide de 1 à 3 660 jours, sans date future.';return}
+  const idx=mods.map((_,i)=>$('net18'+i).selectedIndex),ss=sets.map((l,i)=>l[idx[i]]),ds=dailySets.map((l,i)=>l[idx[i]])
+  const dates=Array.from({length:n},(_,i)=>start+i)
+  const common=dates.filter(t=>ds.every(d=>d.valid.has(t)))
+  const picks=ss.map(s=>esc(s.village)).join(' / ')
+  const own=ss.every(s=>normal(s.village)===normal(ss[0].village))
+  let html='<h3>'+picks+' · '+iso(start)+' au '+iso(end)+'</h3><p><b>'+common.length+' jours communs sur '+n+'</b> · '+(own?'Même localité déclarée, liaison hydraulique à vérifier.':'Stations distinctes. Vérifier la cohérence spatiale avant interprétation.')+'</p>'
+  ds.forEach((d,i)=>{
+   const vals=dates.map(t=>d.valid.get(t)),vs=vals.filter(Number.isFinite)
+   const conflicts=dates.filter(t=>d.groups.has(t)&&!d.valid.has(t)).length
+   const single=i===1?dates.filter(t=>d.valid.has(t)&&d.groups.get(t).size===1).length:0
+   const summary=i===0?'Cumul observé '+number(vs.length?vs.reduce((a,b)=>a+b,0):null)+' mm · '+vs.filter(v=>v>0).length+' jours de pluie':'Amplitude '+number(span(vs))+' '+units[mods[i]]
+   html+='<section><b>'+names[mods[i]]+' · '+esc(ss[i].code)+' ('+units[mods[i]]+')</b> · '+(ss[i].available?vs.length+' jours · '+summary:'Source indisponible')+(conflicts?' · '+conflicts+' jours contradictoires exclus':'')+(single?' · '+single+' jours à une lecture':'')+plot(vals,i,start)+'</section>'
+  })
+  html+='<div style="display:flex;justify-content:space-between"><small>'+iso(start)+'</small><small>'+iso(end)+'</small></div><p>Pluie absente ≠ zéro. Hauteur d’eau moyenne des créneaux disponibles. Profondeur de nappe sur axe inversé. Les interruptions signalent les jours sans valeur exploitable.</p>'
+  const delta=(i,t)=>t>start&&t<=end&&ds[i].valid.has(t)&&ds[i].valid.has(t-1)?(ds[i].valid.get(t)-ds[i].valid.get(t-1))*(i===2?-1:1):null
+  html+='<h3>Réponse journalière · corrélations exploratoires</h3><table><tr><th>Décalage</th><th>Pluie / hausse du cours d’eau</th><th>Pluie / remontée de nappe</th><th>Hausse du cours d’eau / remontée de nappe</th></tr>'
+  for(const lag of [0,1,2,3,5,7,14]){
+   html+='<tr><td>J + '+lag+'</td>'
+   for(const [a,b] of [[0,1],[0,2],[1,2]]){
+    const pairs=dates.map(t=>[a?delta(a,t):ds[0].valid.get(t),delta(b,t+lag)]).filter(p=>p.every(Number.isFinite))
+    const r=!a&&pairs.filter(p=>p[0]>0).length<5?null:pearson(pairs)
+    html+='<td>'+number(r)+' (n='+pairs.length+')</td>'
+   }
+   html+='</tr>'
+  }
+  html+='</table><small>Coefficient de Pearson entre la première variable à J et la variation de la seconde à J + délai. Variations sur jours consécutifs. Pas de calcul sous 30 paires, en série constante ou sous 5 jours pluvieux pour la pluie. Seuils exploratoires. Aucun délai causal ni volume de recharge déduit.</small>'
+  const p=pos(ss[2]),basin=p?.properties.HydroID
+  const radius=(f,s)=>{const pt=pos(s);return pt?m.distance(L.GeoJSON.coordsToLatLng(f.geometry.coordinates),L.GeoJSON.coordsToLatLng(pt.geometry.coordinates)):Infinity}
+  if(D.barrages&&p){
+   html+='<h3>Micro-barrages · distances au piézomètre sélectionné</h3>'+D.barrages.features.map(f=>esc(f.properties.nom)+' · '+number(radius(f,ss[2])/1000)+' km').join(' / ')+'<p>Distances à vol d’oiseau sur les positions du référentiel. Les coordonnées de Dombana sont à vérifier. Sans témoin ni chronologie de mise en eau, ces distances ne démontrent pas un effet des retenues.</p>'
+  }
+  html+='<h3>Comparaison piézométrique par formation</h3><label>Périmètre<select id="range18"><option value="all">Tous les sous-bassins</option>'+(basin!=null?'<option value="local">Sous-bassin '+esc(basin)+'</option>':'')+'</select></label><div id="zone18"></div>'
+  $('results18').innerHTML=html
+  function zone(){
+   let table='<table><tr><th>Site</th><th>Bassin</th><th>Formation à la venue principale</th><th>Jours</th><th>Amplitude (m)</th></tr>'
+   sets[2].forEach((s,i)=>{
+    const bid=pos(s)?.properties.HydroID
+    if($('range18').value==='local'&&bid!==basin)return
+    const vs=daysOf(dailySets[2][i],start,end),d=profilesData[s.short],beds=d?.beds.filter(([x,y])=>x<d.water&&d.water<y)
+    const rock=d?.alert?'Coupe à vérifier':beds?.length===1?beds[0][2]:'Contact ou donnée à vérifier'
+    table+='<tr><td>'+esc(s.village)+'</td><td>'+esc(bid??'—')+'</td><td>'+esc(rock)+'</td><td>'+vs.length+'</td><td>'+number(span(vs))+'</td></tr>'
+   })
+   $('zone18').innerHTML=table+'</table><small>Amplitude = profondeur maximale moins minimale sur les jours disponibles dans la période. Les jours peuvent différer entre sites. La formation au droit de la venue ne décrit pas nécessairement tout l’aquifère.</small>'
+  }
+  $('range18').onchange=zone;zone()
+  $('csv18').disabled=false
+  $('csv18').onclick=()=>{
+   const csv=[['date',...ss.map((s,i)=>s.code+'_'+units[mods[i]]),'lectures_limni','commun'],...dates.map(t=>[iso(t),...ds.map(d=>d.valid.get(t)??''),ds[1].valid.has(t)?ds[1].groups.get(t).size:'',ds.every(d=>d.valid.has(t))?1:0])].map(r=>r.join(';')).join('\r\n')
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='PSORE_croisement_'+iso(start)+'_'+iso(end)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+  }
+ }
+ $('close18').onclick=()=>dlg.close();$('print18').onclick=()=>window.print()
+ $('place18').onchange=samePlace
+ for(const id of ['from18','to18'])$(id).onchange=render18
+ mods.forEach((_,i)=>$('net18'+i).onchange=()=>{$('place18').value='';render18()})
+ $('place18').value=rainSites.find(s=>s.village==='Fani')?.village||rainSites[0]?.village||''
+ trigger.onclick=()=>{samePlace();dlg.showModal();dlg.scrollTop=0}
+}
+
 for(const [name,lat,lon] of [['Sirakorola',13.416,-7.515],['Koula',13.112,-7.754],['Doumba',13.128,-7.552],['Méguétan',12.907,-7.506]]){
 let label=L.marker([lat,lon],{interactive:false,icon:L.divIcon({className:'nom',iconSize:[90,20],html:name})});ls.communes.addLayer(label)}
 for(let [id,k] of [['area','communes'],['basin','sous_bassins']])$(id).onchange=()=>{$(id=='area'?'basin':'area').value='';let idx=$(id).selectedIndex;if(idx)select(ls[k].getLayers()[idx-1]);else{active=null;$('info').textContent='Ensemble de la zone';m.fitBounds(ls.communes.getBounds(),{padding:[30,30]});update()}}

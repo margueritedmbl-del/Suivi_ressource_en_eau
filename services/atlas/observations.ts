@@ -37,7 +37,7 @@ export async function observations(module: HydroModule, today: string) {
     }
     readings.sort((a,b)=>b.day.localeCompare(a.day)||a.period.localeCompare(b.period));
     return {code:meta.code,short:meta.shortCode,village:meta.locality,commune:meta.commune,
-      position,available,readings:readings.slice(0,30)};
+      position,available,history:readings,readings:readings.slice(0,30)};
   });
   return {module,series,available};
 }
