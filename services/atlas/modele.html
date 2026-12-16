@@ -145,6 +145,59 @@ if(p.station) l.bindPopup(logButton+'<b>'+esc(p.village)+' · '+esc(p.station)+'
 }});ls[k]=layer;if(on)layer.addTo(m)
 let row=document.createElement('label');row.innerHTML='<input id="c'+k+'" type="checkbox" '+(on?'checked':'')+'><i style="background:'+color+'"></i>'+title+'<button style="margin-left:auto;padding:1px 7px" title="Premier plan">↑</button>';$('checks').append(row);$('c'+k).onchange=()=>{if($('c'+k).checked)layer.addTo(m);else layer.remove();update()};row.querySelector('button').onclick=e=>{e.preventDefault();layer.bringToFront()}
 }
+if(study){
+ const names14={Prospection:'Prospection géophysique',Piezo_2024:'Piézomètres proposés',Limni_2024:'Limnimètres proposés',axes:'Axes proposés',PM_CRR:'Sites prioritaires PM / CRR'}
+ const shades=['#b53379','#d97706','#3857ac','#99372e','#576821']
+ const box=document.createElement('div')
+ box.innerHTML='<h2>Études et réalisations</h2><small>Sites proposés, sans confirmation de réalisation. NEZZUS 2024, tableaux 13 à 15 et études géophysiques provisoires. UTM 29N à confirmer pour NEZZUS et PM / CRR.</small><div id="proposal"></div><select id="metric" aria-label="Carte thématique"><option value="">Piézomètres · couleur habituelle</option><option value="alt">Épaisseur des altérites (m)</option><option value="water">Venue principale (m)</option><option value="flow">Débit de développement (m³/h)</option></select><div id="legend14"></div><select id="actual" aria-label="Ouvrage réalisé"></select><select id="planned" aria-label="Site prospecté"></select><button id="pair">Cadrer les deux points</button><div id="comparison"></div><details><summary>Prévisions sans correspondance directe</summary><div id="unlinked"></div></details>'
+ $('checks').previousElementSibling.before(box)
+ const num14=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:2})
+ const forecast=p=>p.prof_min_m?'<br>Profondeur prévue · '+esc(p.prof_min_m)+'–'+esc(p.prof_max_m)+' m<br>Altération · '+esc(p.alteration_m)+' m<br>Niveau statique prévu · '+esc(p.NS_m)+' m<br>Faciès · '+esc(p.facies)+' · '+esc(p.traine):'<br>Prévision non liée · vérifier le code SE'
+ const describe=p=>esc(p.rubrique)+' · '+esc(p.site)+(p.village_tableau&&p.village_tableau!==p.rubrique?'<br><strong>Nom dans le tableau · '+esc(p.village_tableau)+'</strong>':'')+forecast(p)
+ $('unlinked').innerHTML=study.unlinked.map(p=>'<p>'+describe(p)+'</p>').join('')
+ const groups={}
+ Object.entries(names14).forEach(([key,title],i)=>{
+  const color=shades[i],fc=study.layers[key]
+  const layer=groups[key]=L.geoJSON(fc,{style:{color,weight:3,dashArray:'6 4'},pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:8,color,weight:2,fillOpacity:.13}),onEachFeature:(f,l)=>{
+   const p=f.properties
+   const body=key==='Prospection'?describe(p):Object.entries(p).filter(([k])=>!['X','Y','ref'].includes(k)).map(([k,v])=>esc(k.replaceAll('_',' '))+' · '+esc(v)).join('<br>')
+   l.bindPopup('<b>'+title+' · '+p.ref+'</b><br>'+body)
+  }})
+  const row=document.createElement('label')
+  row.innerHTML='<input type="checkbox" id="study'+i+'"><i style="background:'+color+'"></i>'+title+' ('+fc.features.length+')'
+  $('proposal').append(row)
+  $('study'+i).onchange=()=>$('study'+i).checked?layer.addTo(m):layer.remove()
+ })
+ const palette=['#166887','#119c85','#d7951c','#ba4528']
+ $('metric').onchange=()=>{
+  const k=$('metric').value
+  const values=Object.values(study.checks).map(d=>d[k]),low=Math.min(...values),step=(Math.max(...values)-low)/4
+  const range=v=>Math.max(0,Math.min(3,Math.floor((v-low)/(step||1))))
+  $('legend14').innerHTML=k?palette.map((c,i)=>'<span style="white-space:nowrap;color:'+c+'">■ '+num14(low+i*step)+' à '+num14(low+(i+1)*step)+'</span> ').join('')+'<br><small>Quatre classes de même largeur. Valeurs ponctuelles du référentiel.</small>':''
+  ls.piezometres.eachLayer(l=>{
+   const p=l.feature.properties,v=study.checks[p.code]?.[k]
+   l.setStyle({fillColor:Number.isFinite(v)?palette[range(v)]:'#008677'})
+   if(!l.originalHint)l.originalHint=l.getTooltip().getContent()
+   l.setTooltipContent(l.originalHint+(Number.isFinite(v)?' · '+num14(v)+(k==='flow'?' m³/h':' m'):''))
+  })
+  if(k){$('cpiezometres').checked=true;$('cpiezometres').onchange();ls.piezometres.bringToFront()}
+ }
+ const candidates=study.layers.Prospection.features
+ for(const [code,d] of Object.entries(study.checks))option('actual',code+' · '+wells.get(code).village+' · '+num14(Math.min(...d.dist))+' m',code)
+ candidates.forEach(({properties:p},i)=>option('planned',p.rubrique+' · '+p.site,String(i)))
+ $('planned').onchange=()=>{
+  const k=$('actual').value,d=study.checks[k],idx=Number($('planned').value),p=candidates[idx].properties,r=profilesData[k]
+  $('comparison').innerHTML='<p><b>Écart horizontal · '+num14(d.dist[idx])+' m</b><br><small>Par défaut, le site le plus proche parmi 42. La proximité ne valide pas le rattachement.</small></p><b>Étude provisoire</b><br>'+describe(p)+'<p><b>Ouvrage PSORE</b><br>Profondeur · '+num14(wells.get(k).profondeur_totale_m)+' m<br>Altérites · '+num14(d.alt)+' m<br>Venue principale · '+num14(d.water)+' m<br>Débit de développement · '+num14(d.flow)+' m³/h'+(r?'<br>Niveau à l’essai · '+num14(r.ns)+' m<br>'+esc(r.alert):'')+'</p>'
+ }
+ $('actual').onchange=()=>{const d=study.checks[$('actual').value].dist;$('planned').selectedIndex=d.indexOf(Math.min(...d));$('planned').onchange()}
+ $('actual').onchange()
+ $('pair').onclick=()=>{
+  for(const id of ['study0','cpiezometres']){$(id).checked=true;$(id).onchange()}
+  const a=ls.piezometres.getLayers().find(l=>l.feature.properties.code===$('actual').value),b=groups.Prospection.getLayers()[$('planned').selectedIndex]
+  m.fitBounds([a.getLatLng(),b.getLatLng()],{maxZoom:17,padding:[40,40]})
+ }
+}
+
 for(const [name,lat,lon] of [['Sirakorola',13.416,-7.515],['Koula',13.112,-7.754],['Doumba',13.128,-7.552],['Méguétan',12.907,-7.506]]){
 let label=L.marker([lat,lon],{interactive:false,icon:L.divIcon({className:'nom',iconSize:[90,20],html:name})});ls.communes.addLayer(label)}
 for(let [id,k] of [['area','communes'],['basin','sous_bassins']])$(id).onchange=()=>{$(id=='area'?'basin':'area').value='';let idx=$(id).selectedIndex;if(idx)select(ls[k].getLayers()[idx-1]);else{active=null;$('info').textContent='Ensemble de la zone';m.fitBounds(ls.communes.getBounds(),{padding:[30,30]});update()}}

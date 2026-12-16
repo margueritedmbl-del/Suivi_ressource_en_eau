@@ -39,5 +39,11 @@ const {GET}=load("app/api/map/atlas/route.ts");
   assert.equal(layers.piezometres.features.length,20);
   if(process.env.ATLAS_FIXTURES)fs.writeFileSync(process.env.ATLAS_FIXTURES+"/"+(role===perm.ROLE_DNH?"dnh":"admin")+".html",html);
  }
+ const marker="TEST_PRIVATE_STUDY";
+ process.env.PSORE_ETUDES_V1_GZ=require("node:zlib").gzipSync(JSON.stringify({marker})).toString("base64");
+ for(const role of [perm.ROLE_DNH,perm.ROLE_ADMIN,perm.ROLE_SUPER_ADMIN]){
+  const html=await (await GET({role})).text();
+  assert.equal(html.includes(marker),role!==perm.ROLE_DNH);
+ }
  console.log("OK Atlas – droits, filtres, anonymisation et couches sur jeux simulés");
 })().catch(e=>{console.error(e);process.exitCode=1});
