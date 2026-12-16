@@ -379,9 +379,10 @@ if(labData){
  const mods=['pluviometrie','limnimetrie','piezometrie'],day=86400000,iso=n=>new Date(n*day).toISOString().slice(0,10)
  const sets=mods.map(k=>networks.find(n=>n.module===k).series)
  const number=v=>Number.isFinite(v)?v.toLocaleString('fr-FR',{maximumFractionDigits:3}):'—'
- const normal=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const normal=v=>(v==='Dontérébougou'?'Dontiérébougou':v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  const daily=(s,i)=>{
-  const groups=new Map(),valid=new Map()
+  const groups=new Map(),valid=new Map(),issues=new Map()
+  const depth=i===2?D.piezometres.features.find(f=>f.properties.code===s.short)?.properties.profondeur_totale_m:null
   for(const r of s.history){
    const n=Date.parse(r.day)/day
    if(!groups.has(n))groups.set(n,new Map())
@@ -390,10 +391,11 @@ if(labData){
    g.get(key).add(r.value)
   }
   for(const [n,g] of groups){
-   if([...g.values()].some(v=>v.size!==1))continue
+   if([...g.values()].some(v=>v.size!==1)){issues.set(n,'conflit');continue}
+   if(i===2&&[...g.values()].some(v=>[...v].some(x=>x<0||(depth>0&&x>depth)))){issues.set(n,'profondeur_a_verifier');continue}
    valid.set(n,[...g.values()].reduce((sum,v)=>sum+[...v][0],0)/g.size)
   }
-  return {valid,groups}
+  return {valid,groups,issues}
  }
  const dailySets=sets.map((list,i)=>list.map(s=>daily(s,i)))
  const pos=s=>D.piezometres.features.find(f=>f.properties.code===s.short)
@@ -448,12 +450,12 @@ if(labData){
   let html='<h3>'+picks+' · '+iso(start)+' au '+iso(end)+'</h3><p><b>'+common.length+' jours communs sur '+n+'</b> · '+(own?'Même localité déclarée, liaison hydraulique à vérifier.':'Stations distinctes. Vérifier la cohérence spatiale avant interprétation.')+'</p>'
   ds.forEach((d,i)=>{
    const vals=dates.map(t=>d.valid.get(t)),vs=vals.filter(Number.isFinite)
-   const conflicts=dates.filter(t=>d.groups.has(t)&&!d.valid.has(t)).length
+   const conflicts=dates.filter(t=>d.issues.get(t)==='conflit').length,invalid=dates.filter(t=>d.issues.get(t)==='profondeur_a_verifier').length
    const single=i===1?dates.filter(t=>d.valid.has(t)&&d.groups.get(t).size===1).length:0
-   const summary=i===0?'Cumul observé '+number(vs.length?vs.reduce((a,b)=>a+b,0):null)+' mm · '+vs.filter(v=>v>0).length+' jours de pluie':'Amplitude '+number(span(vs))+' '+units[mods[i]]
-   html+='<section><b>'+names[mods[i]]+' · '+esc(ss[i].code)+' ('+units[mods[i]]+')</b> · '+(ss[i].available?vs.length+' jours · '+summary:'Source indisponible')+(conflicts?' · '+conflicts+' jours contradictoires exclus':'')+(single?' · '+single+' jours à une lecture':'')+plot(vals,i,start)+'</section>'
+   const summary=i===0?'Cumul observé '+number(vs.length?vs.reduce((a,b)=>a+b,0):null)+' mm · '+vs.filter(v=>v>0).length+' j de pluie':'Amplitude '+number(span(vs))+' '+units[mods[i]]
+   html+='<section><b>'+names[mods[i]]+' · '+esc(ss[i].code)+' ('+units[mods[i]]+')</b> · '+(ss[i].available?vs.length+(vs.length===1?' jour · ':' jours · ')+summary:'Source indisponible')+(conflicts?' · '+conflicts+' j exclus (conflits)':'')+(invalid?' · '+invalid+' profondeurs hors limites exclues':'')+(single?' · '+single+' jours à une lecture':'')+plot(vals,i,start)+'</section>'
   })
-  html+='<div style="display:flex;justify-content:space-between"><small>'+iso(start)+'</small><small>'+iso(end)+'</small></div><p>Pluie absente ≠ zéro. Hauteur d’eau moyenne des créneaux disponibles. Profondeur de nappe sur axe inversé. Les interruptions signalent les jours sans valeur exploitable.</p>'
+  html+='<div style="display:flex;justify-content:space-between"><small>'+iso(start)+'</small><small>'+iso(end)+'</small></div><p>Pluie absente ≠ zéro. Profondeurs négatives ou supérieures à la profondeur totale écartées pour contrôle. Hauteur d’eau moyenne des créneaux disponibles. Profondeur de nappe sur axe inversé. Les interruptions signalent les jours sans valeur exploitable.</p>'
   const delta=(i,t)=>t>start&&t<=end&&ds[i].valid.has(t)&&ds[i].valid.has(t-1)?(ds[i].valid.get(t)-ds[i].valid.get(t-1))*(i===2?-1:1):null
   html+='<h3>Réponse journalière · corrélations exploratoires</h3><table><tr><th>Décalage</th><th>Pluie / hausse du cours d’eau</th><th>Pluie / remontée de nappe</th><th>Hausse du cours d’eau / remontée de nappe</th></tr>'
   for(const lag of [0,1,2,3,5,7,14]){
@@ -478,16 +480,16 @@ if(labData){
    sets[2].forEach((s,i)=>{
     const bid=pos(s)?.properties.HydroID
     if($('range18').value==='local'&&bid!==basin)return
-    const vs=daysOf(dailySets[2][i],start,end),d=profilesData[s.short],beds=d?.beds.filter(([x,y])=>x<d.water&&d.water<y)
+    const invalid=dates.filter(t=>dailySets[2][i].issues.get(t)==='profondeur_a_verifier').length,vs=daysOf(dailySets[2][i],start,end),d=profilesData[s.short],beds=d?.beds.filter(([x,y])=>x<d.water&&d.water<y)
     const rock=d?.alert?'Coupe à vérifier':beds?.length===1?beds[0][2]:'Contact ou donnée à vérifier'
-    table+='<tr><td>'+esc(s.village)+'</td><td>'+esc(bid??'—')+'</td><td>'+esc(rock)+'</td><td>'+vs.length+'</td><td>'+number(span(vs))+'</td></tr>'
+    table+='<tr><td>'+esc(s.village)+'</td><td>'+esc(bid??'—')+'</td><td>'+esc(rock)+(invalid?' · '+invalid+' hors limites':'')+'</td><td>'+vs.length+'</td><td>'+number(span(vs))+'</td></tr>'
    })
    $('zone18').innerHTML=table+'</table><small>Amplitude = profondeur maximale moins minimale sur les jours disponibles dans la période. Les jours peuvent différer entre sites. La formation au droit de la venue ne décrit pas nécessairement tout l’aquifère.</small>'
   }
   $('range18').onchange=zone;zone()
   $('csv18').disabled=false
   $('csv18').onclick=()=>{
-   const csv=[['date',...ss.map((s,i)=>s.code+'_'+units[mods[i]]),'lectures_limni','commun'],...dates.map(t=>[iso(t),...ds.map(d=>d.valid.get(t)??''),ds[1].valid.has(t)?ds[1].groups.get(t).size:'',ds.every(d=>d.valid.has(t))?1:0])].map(r=>r.join(';')).join('\r\n')
+   const csv=[['date',...ss.map((s,i)=>s.code+'_'+units[mods[i]]),'lectures_limni','commun','controle_pluie','controle_limni','controle_piezo'],...dates.map(t=>[iso(t),...ds.map(d=>d.valid.get(t)??''),ds[1].valid.has(t)?ds[1].groups.get(t).size:'',ds.every(d=>d.valid.has(t))?1:0,...ds.map(d=>d.issues.get(t)||(d.valid.has(t)?"retenu":"absent"))])].map(r=>r.join(';')).join('\r\n')
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='PSORE_croisement_'+iso(start)+'_'+iso(end)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
   }
  }
