@@ -147,6 +147,12 @@ if(p.station) l.bindPopup(logButton+'<b>'+esc(p.village)+' · '+esc(p.station)+'
 }});ls[k]=layer;if(on)layer.addTo(m)
 let row=document.createElement('label');row.innerHTML='<input id="c'+k+'" type="checkbox" '+(on?'checked':'')+'><i style="background:'+color+'"></i>'+title+'<button style="margin-left:auto;padding:1px 7px" title="Premier plan">↑</button>';$('checks').append(row);$('c'+k).onchange=()=>{if($('c'+k).checked)layer.addTo(m);else layer.remove();update()};row.querySelector('button').onclick=e=>{e.preventDefault();layer.bringToFront()}
 }
+function ionError(v){
+ const ca=v[7]/20.039+v[8]/12.1525+v[9]/22.9898+v[10]/39.0983
+ const an=v[12]/61.0168+v[13]/48.03+v[14]/35.453+v[15]/62.0049+v[16]/18.9984+(v[19]??0)/30.004
+ if([7,8,9,10,12,13,14,15,16].some(i=>!Number.isFinite(v[i]))||ca+an<=0)return null
+ return 100*(ca-an)/(ca+an)
+}
 if(study){
  const names14={Prospection:'Prospection géophysique',Piezo_2024:'Piézomètres proposés',Limni_2024:'Limnimètres proposés',axes:'Axes proposés',PM_CRR:'Sites prioritaires PM / CRR'}
  const shades=['#b53379','#d97706','#3857ac','#99372e','#576821']
@@ -171,16 +177,42 @@ if(study){
   $('study'+i).onchange=()=>$('study'+i).checked?layer.addTo(m):layer.remove()
  })
  const palette=['#166887','#119c85','#d7951c','#ba4528']
+ const metrics={
+  alt:['Épaisseur des altérites','m',k=>study.checks[k]?.alt],
+  water:['Venue principale','m',k=>study.checks[k]?.water],
+  flow:['Débit de développement','m³/h',k=>study.checks[k]?.flow]
+ }
+ if(labData){
+  const add=(id,title,u,read)=>{metrics[id]=[title,u,k=>labData.data[k]?read(labData.data[k]):null];option('metric',title+(u?' ('+u+')':''),id)}
+  add('trans','Transmissivité du rapport','m²/j',d=>d.T*86400)
+  for(let j=0;j<3;j++)add('qs'+j,'Débit spécifique · palier '+(j+1),'m³/h/m',d=>d.steps[j][3])
+  add('balance','Balance ionique · écart signé','%',d=>ionError(d.values))
+  labData.labels.forEach((label,i)=>add('lab'+i,label,labData.units[i],d=>d.values[i]))
+ }
  $('metric').onchange=()=>{
   const k=$('metric').value
-  const values=Object.values(study.checks).map(d=>d[k]),low=Math.min(...values),step=(Math.max(...values)-low)/4
-  const range=v=>Math.max(0,Math.min(3,Math.floor((v-low)/(step||1))))
-  $('legend14').innerHTML=k?palette.map((c,i)=>'<span style="white-space:nowrap;color:'+c+'">■ '+num14(low+i*step)+' à '+num14(low+(i+1)*step)+'</span> ').join('')+'<br><small>Quatre classes de même largeur. Valeurs ponctuelles du référentiel.</small>':''
+  const [name,unit,read]=metrics[k]||['','',()=>null]
+  const fmt=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:5})
+  const values=Object.keys(study.checks).map(read).filter(Number.isFinite).sort((a,b)=>a-b)
+  const missing=Object.keys(study.checks).length-values.length
+  const i=k.startsWith('lab')?Number(k.slice(3)):-1
+  const limit=k==='balance'?5:i>=0?labData.limits[i]:null
+  const out=v=>k==='balance'?Math.abs(v)>5:v>limit||(i===2&&v<5.5)
+  const unique=[...new Set(values)]
+  const cuts=unique.filter((v,j)=>unique.length<=4||[1,2,3,4].some(q=>Math.ceil(unique.length*q/4)-1===j))
+  const paint=v=>!Number.isFinite(v)?'#85949f':limit!=null?(out(v)?'#ba4528':'#087f78'):palette[cuts.findIndex(t=>v<=t)]
+  const item=(color,msg)=>'<div><b style="color:'+color+'">●</b> '+msg+'</div>'
+  const ref=k==='balance'?'±5 %':i===2?'5,5 à 9':'≤ '+fmt(limit??0)
+  const key=limit!=null?item('#087f78',ref+' · '+values.filter(v=>!out(v)).length)+item('#ba4528','Hors repère · '+values.filter(out).length):
+   cuts.map((v,j)=>item(palette[j],(j?'&gt; '+fmt(cuts[j-1])+' à ≤ ':values[0]===v?'':fmt(values[0])+' à ')+fmt(v))).join('')
+  $('legend14').innerHTML=k?'<b>'+esc(name)+' '+esc(unit)+'</b>'+key+(missing?item('#85949f','Non renseigné · '+missing):'')+'<small>'+(
+   k==='balance'?'Ions disponibles · contrôle analytique uniquement.':i>=0?'Certificats de 2025 · '+(limit==null?'Sans seuil chiffré.':'Repères historiques, sans conclusion de potabilité.'):'Valeurs ponctuelles · classes par rang des valeurs distinctes. '+(k.startsWith('qs')?'Q/s observé, débits et durées à considérer.':'')
+  )+'</small>':''
   ls.piezometres.eachLayer(l=>{
-   const p=l.feature.properties,v=study.checks[p.code]?.[k]
-   l.setStyle({fillColor:Number.isFinite(v)?palette[range(v)]:'#008677'})
+   const p=l.feature.properties,v=read(p.code)
+   l.setStyle({fillColor:k?paint(v):'#008677'})
    if(!l.originalHint)l.originalHint=l.getTooltip().getContent()
-   l.setTooltipContent(l.originalHint+(Number.isFinite(v)?' · '+num14(v)+(k==='flow'?' m³/h':' m'):''))
+   l.setTooltipContent(l.originalHint+(k?' · '+esc(name)+' · '+(Number.isFinite(v)?fmt(v)+' '+esc(unit):'NR'):''))
   })
   if(k){$('cpiezometres').checked=true;$('cpiezometres').onchange();ls.piezometres.bringToFront()}
  }
@@ -228,7 +260,9 @@ if(labData){
    const alert=flagged(v,i)
    html+='<tr'+(alert?' class="labAlert"':'')+'><td>'+esc(labels[i])+'</td><td>'+fmtLab(v)+'</td><td>'+esc(units[i])+'</td><td>'+(i===2?'5,5 à 9':limits[i]==null?'—':'≤ '+fmtLab(limits[i]))+'</td><td>'+(alert?'À vérifier':v==null||limits[i]==null?'—':'Dans la plage')+'</td></tr>'
   })
-  $('labBody').innerHTML=html+'</tbody></table><p>Laboratoire régional des eaux de Kayes · annexe 3, PDF p. '+d.lab+'. Bactériologie, manganèse et nitrites non interprétés.</p>'
+  const err=ionError(d.values)
+  html+='</tbody></table><p><b>Balance ionique · '+(err==null?'NR':err.toFixed(2).replace('.',',')+' %')+'</b> · repère ±5 %. Écart signé 100 × (cations − anions) / (cations + anions), en méq/L. Ca, Mg, Na, K, HCO₃, SO₄, Cl, NO₃, F et CO₃ si renseigné.</p>'
+  $('labBody').innerHTML=html+'<p>Laboratoire régional des eaux de Kayes · annexe 3, PDF p. '+d.lab+'. Bactériologie, manganèse et nitrites non interprétés.</p>'
   dialog.showModal();dialog.scrollTop=0
  }
 }
