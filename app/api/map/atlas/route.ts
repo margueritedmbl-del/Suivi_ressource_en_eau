@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { requireApiRole } from "@/lib/auth-server";
 import { ACCESS_MATRIX, canAccessOuvrages } from "@/lib/permissions";
 import { observations } from "@/services/atlas/observations";
+import geology from "@/services/atlas/bgs.json";
 import terrain from "@/services/atlas/terrain.json";
 import admin from "@/services/atlas/admin.json";
 import fonds from "@/services/atlas/fonds.json";
@@ -29,8 +30,13 @@ export async function GET(req:NextRequest){
   const layers=unpack(terrain);
   if(canAccessOuvrages(auth.ctx.role)) Object.assign(layers,unpack(admin));
   const [style,script]=unpack(leaflet);
+  let profiles:unknown = {};
+  try {
+    const encoded=process.env.PSORE_COUPE_V1_GZ;
+    if(encoded) profiles=unpack(encoded);
+  } catch { console.warn("Atlas : coupes illisibles"); }
   const payload="const D="+literal(layers)+",images="+literal(unpack(fonds))+
-    ",dem="+literal(unpack(dem))+",networks="+literal(networks)+",generated="+literal(date)+";";
+    ",dem="+literal(unpack(dem))+",networks="+literal(networks)+",generated="+literal(date)+",profilesData="+literal(profiles)+",geologyData="+literal(geology)+";";
   const html=template.replace("LEAFSTYLE",()=>style).replace("LEAFJS",()=>script).replace("DATAJS",()=>payload);
   return new Response(html,{headers:{
     "Content-Type":"text/plain; charset=utf-8","Cache-Control":"private, no-store",
