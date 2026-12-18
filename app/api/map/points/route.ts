@@ -7,7 +7,8 @@ import { NextRequest, NextResponse } from "next/server";
 import pointsEauInventaire from "@/public/data/points-eau-inventaire.json";
 import { supabaseAdmin, hasSupabaseAdminEnv } from "@/lib/supabase-admin";
 import { getAuthContext } from "@/lib/auth-server";
-import { networkTotal, officialCodeStrict, stationMetaByCode, type HydroModule } from "@/lib/network-registry";
+import piezos from "@/public/data/referentiels/piezometres_reference.json";
+import { NETWORK_STATIONS, networkTotal, officialCodeStrict, stationMetaByCode, type HydroModule } from "@/lib/network-registry";
 import { loadOfficialStations } from "@/lib/hydro-data";
 
 const allowed = new Set(["pluviometrie", "piezometrie", "limnimetrie", "points_eau"]);
@@ -130,6 +131,24 @@ export async function GET(req: NextRequest) {
 
   let rows: any[] = (await supabaseRows()).filter(valid);
   let source = rows.length ? "Supabase" : "CSV local V2_3";
+  // Même implantation que dans Ouvrages intégrés, indépendamment des GPS de collecte.
+  if (detail === "connected" && modules.includes("piezometrie")) {
+    const sites = NETWORK_STATIONS.piezometrie.flatMap(station => {
+      const site = piezos.find(p => p.code === station.shortCode);
+      if (!site || !valid(site)) return [];
+      return [{
+        module: "piezometrie",
+        code: station.code,
+        libelle: site.village + " (" + site.code + ")",
+        village: site.village,
+        commune: site.commune,
+        latitude: site.latitude,
+        longitude: site.longitude,
+      }];
+    });
+    rows = [...rows.filter(r => r.module !== "piezometrie"), ...sites];
+    source = (modules.length > 1 ? source + " + " : "") + "Ouvrages intégrés";
+  }
   const needPe = modules.includes("points_eau");
   if (needPe) {
     let pe = rows.filter((r) => r.module === "points_eau");
