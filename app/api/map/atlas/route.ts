@@ -47,8 +47,14 @@ export async function GET(req:NextRequest){
     if(raw) try { lab=unpack(raw); }
     catch { console.warn("Atlas : fiches de laboratoire illisibles"); }
   }
+  let sigma:unknown = null;
+  if(canAccessOuvrages(auth.ctx.role)){
+    const raw=process.env.PSORE_SIGMA_V1_GZ;
+    if(raw) try { sigma=unpack(raw); }
+    catch { console.warn("Atlas : archives SIGMA illisibles"); }
+  }
   const payload="const D="+literal(layers)+",images="+literal(unpack(fonds))+
-    ",dem="+literal(unpack(dem))+",networks="+literal(networks)+",generated="+literal(date)+",profilesData="+literal(profiles)+",geologyData="+literal(geology)+",study="+literal(study)+",labData="+literal(lab)+";";
+    ",dem="+literal(unpack(dem))+",networks="+literal(networks)+",generated="+literal(date)+",profilesData="+literal(profiles)+",geologyData="+literal(geology)+",study="+literal(study)+",labData="+literal(lab)+",sigmaData="+literal(sigma)+";";
   const html=template.replace("LEAFSTYLE",()=>style).replace("LEAFJS",()=>script).replace("DATAJS",()=>payload);
   return new Response(html,{headers:{
     "Content-Type":"text/plain; charset=utf-8","Cache-Control":"private, no-store",

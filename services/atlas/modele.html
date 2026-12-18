@@ -527,4 +527,70 @@ if(sketch=='area'){shapes.clearLayers();L.polygon(pts,{color:'#ae2757'}).addTo(s
 trace.setLatLngs(pts).bringToFront();if(pts.length<2)return;sketch=false;let[a,b]=pts,v=Array.from({length:101},(_,i)=>{const ll=a.lat+(b.lat-a.lat)*i/100,lon=a.lng+(b.lng-a.lng)*i/100,[[y,x],[Y,X]]=images.Relief[1];return dem[Math.floor(576*(Y-ll)/(Y-y))]?.[Math.floor(448*(lon-x)/(X-x))]});let lo=Math.min(...v),hi=Math.max(...v);$('out').innerHTML=fmt(a.distanceTo(b)/1000)+' km · '+(lo>0?lo+' à '+hi+' m<svg viewBox="0 0 280 68"><polyline stroke="#137562" fill="none" points="'+v.map((h,i)=>[i*2.8,64-58*(h-lo)/(hi-lo||1)].join(',')).join(' ')+'"/></svg>Profil indicatif · relief simplifié':'Profil hors emprise')})
 $('base').onchange();m.fitBounds(ls.communes.getBounds(),{padding:[30,30]});let prev;window.onbeforeprint=()=>{if(document.querySelector("dialog[open]"))return;prev=active?active.getBounds():ls.communes.getBounds();$("map").style.cssText="width:277mm;height:183mm";m.invalidateSize({animate:false});m.fitBounds(prev,{animate:false,padding:[26,26]})};window.onafterprint=()=>{if(document.querySelector("dialog[open]"))return;$("map").style.cssText="";m.invalidateSize({animate:false});if(prev)m.fitBounds(prev,{animate:false,padding:[26,26]})}
 function printAtlas(){window.onbeforeprint();setTimeout(()=>window.print(),450)}
+if(Array.isArray(sigmaData)){
+ const panel=document.createElement('details')
+ panel.innerHTML=`<summary>Forages SIGMA · archives</summary>
+ <small>sigma_koulikoro.csv · années renseignées 1980–2012. Codes d’origine. Ces données historiques ne décrivent pas l’état actuel.</small>
+ <label><input type="checkbox" id="sgVisible">Afficher les forages SIGMA</label>
+ <label>Commune déclarée<select id="sgComm"></select></label>
+ <label>Projet<select id="sgProj"></select></label>
+ <label>Code aquifère<select id="sgAqu"></select></label>
+ <label>Coloration<select id="sgTheme"><option value="prof_tot">Profondeur totale</option><option value="niv_stat">Niveau statique</option></select></label>
+ <label><input type="checkbox" id="sgFlag">Inclure les écarts de commune (bord rouge)</label>
+ <div id="sgStats"></div><small id="sgLegend"></small>
+ <label>Fiches, y compris sans GPS<select id="sgList"></select></label>
+ <div id="sgInfo"></div><small>Coordonnées comparées aux limites PSORE. Positions hors zone ou absentes exclues de la carte. Valeurs chimiques brutes, unités non documentées. Aucun débit renseigné dans le fichier.</small>`
+ $('checks').previousElementSibling.before(panel)
+ const layer=L.layerGroup().addTo(m)
+ const filters={sgComm:'commune',sgProj:'proj',sgAqu:'aquif_texte'}
+ for(const [id,key] of Object.entries(filters)){
+   $(id).add(new Option('Tous',''))
+   for(const v of [...new Set(sigmaData.map(r=>r[key]||'Non renseigné'))].sort())$(id).add(new Option(v,v))
+ }
+ const card=r=>'<b>'+esc(r.nom_loc)+' · '+esc(r.code_pem)+'</b><br>'+
+ Object.entries({Commune:r.commune,Position:r.q,Ouvrage:r.nom_ouv,Type:r.typpem,Année:r.year,Projet:r.proj,
+ 'Profondeur (m)':r.prof_tot,'Niveau statique (m)':r.niv_stat,Lithologie:r.litho,Aquifère:r.aquif_texte,
+ pH:r.ph,'Cond. (brut)':r.cond,'NO₃ (brut)':r.no3,'Fer (brut)':r.fer,Source:r.origdon})
+ .map(([k,v])=>k+' · '+esc(v==null||v===''?'—':v)).join('<br>')
+ function renderSigma(){
+   layer.clearLayers()
+   const rows=sigmaData.filter(r=>Object.entries(filters).every(([id,k])=>!$(id).value||$(id).value===(r[k]||'Non renseigné')))
+   const groups=new Map(),key=$('sgTheme').value,limits=key==='prof_tot'?[40,70]:[10,20]
+   const colors=['#008a75','#9351bf','#b85d09','#697787']
+   const values=rows.map(r=>r[key]).filter(Number.isFinite).sort((a,b)=>a-b),n=values.length
+   const med=n?(values[Math.floor(n/2)]+values[Math.floor((n-1)/2)])/2:null
+   const list=$('sgList')
+   list.replaceChildren(new Option('Sélectionner une fiche',''))
+   let count=0
+   for(const r of rows.sort((a,b)=>a.nom_loc.localeCompare(b.nom_loc))){
+     list.add(new Option(r.nom_loc+' · '+r.code_pem+(r.q==='OK'?'':' · '+r.q),r.code_pem))
+     if(r.x==null||(! $('sgFlag').checked&&r.q!=='OK'))continue
+     const id=[r.x,r.y].join(',')
+     if(!groups.has(id))groups.set(id,[])
+     groups.get(id).push(r)
+     count++
+   }
+   $('sgStats').textContent=rows.length+' fiches · '+count+' cartographiables sur '+groups.size+' positions. Médiane des fiches filtrées ('+n+') · '+(n?med.toLocaleString('fr')+' m':'—')
+   $('sgLegend').innerHTML=['< '+limits[0],limits[0]+' à < '+limits[1],'≥ '+limits[1]+' m','Absent'].map((s,i)=>'<span style="color:'+colors[i]+'">●</span> '+esc(s)).join(' · ')+' · Position partagée : médiane des valeurs disponibles.'
+   if($('sgVisible').checked)for(const g of groups.values()){
+     const r=g[0],a=g.map(x=>x[key]).filter(Number.isFinite).sort((a,b)=>a-b),j=a.length
+     const v=j?(a[Math.floor(j/2)]+a[Math.floor((j-1)/2)])/2:null
+     L.circleMarker([r.y,r.x],{radius:g.length>1?7:5,weight:2,color:g.some(x=>x.q!=='OK')?'#dc2626':'white',fillOpacity:.95,
+       fillColor:colors[v==null?3:v<limits[0]?0:v<limits[1]?1:2]})
+       .bindTooltip(esc(r.nom_loc)+' · '+g.length+' fiche(s) SIGMA')
+       .bindPopup(g.map(card).join('<hr>'),{maxHeight:250}).addTo(layer)
+   }
+   $('sgInfo').replaceChildren()
+   list.onchange=()=>{
+     const r=rows.find(x=>x.code_pem===list.value)
+     $('sgInfo').innerHTML=r?card(r):''
+     if(r&&groups.get([r.x,r.y].join(','))?.includes(r)){
+       if(!$('sgVisible').checked){$('sgVisible').checked=true;renderSigma();list.value=r.code_pem;$('sgInfo').innerHTML=card(r)}
+       m.setView([r.y,r.x],14)
+     }
+   }
+ }
+ for(const id of [...Object.keys(filters),'sgVisible','sgTheme','sgFlag'])$(id).onchange=renderSigma
+ renderSigma()
+}
 </script></html>
