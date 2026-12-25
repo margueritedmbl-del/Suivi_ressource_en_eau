@@ -1,3 +1,4 @@
+import { BUILD_VERSION } from "@/lib/navigation";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     service: "PSORE",
-    version: process.env.npm_package_version || "2.6.0-render",
+    version: BUILD_VERSION,
     runtime: "nodejs",
     timestamp: new Date().toISOString(),
   });

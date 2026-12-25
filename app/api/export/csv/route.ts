@@ -61,8 +61,8 @@ function applyFilters(rows: any[], req: NextRequest, module: string) {
 export async function GET(req: NextRequest) {
   const auth = await requireApiRole(req, [ROLE_DNH, ROLE_ADMIN, ROLE_SUPER_ADMIN, ROLE_OBSERVATEUR, ROLE_COLLECTEUR]);
   if (auth.response) return auth.response;
-  const module = req.nextUrl.searchParams.get("module") || "pluviometrie";
-  if (!TABLES[module]) return NextResponse.json({ ok: false, error: "Module invalide" }, { status: 400 });
-  const rows = sanitize(applyFilters(await readRows(module), req, module));
-  return new NextResponse(toCsv(rows), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${module}_PSORE_V2_4.csv"` } });
+  const reportModule = req.nextUrl.searchParams.get("module") || "pluviometrie";
+  if (!TABLES[reportModule]) return NextResponse.json({ ok: false, error: "Module invalide" }, { status: 400 });
+  const rows = sanitize(applyFilters(await readRows(reportModule), req, reportModule));
+  return new NextResponse(toCsv(rows), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${reportModule}_PSORE_V2_4.csv"` } });
 }

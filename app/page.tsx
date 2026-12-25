@@ -37,6 +37,6 @@ export default function Home(){
 
     <PublicOverviewProvider><HomeClientWidgets/>
     <section className="section"><div className="section-head"><div><h2>Statistiques publiques</h2><p>Données agrégées non sensibles, mises à jour après synchronisation.</p></div></div><PublicStats/></section></PublicOverviewProvider>
-    <footer className="footer">PSORE – PTCS – Enabel – DNH/DRHK | Plateforme de Suivi et d'Observation des Ressources en Eau</footer>
+    <footer className="footer">PSORE – PTCS – Enabel – DNH/DRHK | Plateforme de Suivi et d’Observation des Ressources en Eau</footer>
   </div>
 }

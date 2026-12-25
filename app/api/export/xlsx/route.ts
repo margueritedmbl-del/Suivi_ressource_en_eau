@@ -61,12 +61,12 @@ function applyFilters(rows: any[], req: NextRequest, module: string) {
 export async function GET(req: NextRequest) {
   const auth = await requireApiRole(req, [ROLE_DNH, ROLE_ADMIN, ROLE_SUPER_ADMIN, ROLE_OBSERVATEUR, ROLE_COLLECTEUR]);
   if (auth.response) return auth.response;
-  const module = req.nextUrl.searchParams.get("module") || "pluviometrie";
-  if (!TABLES[module]) return NextResponse.json({ ok: false, error: "Module invalide" }, { status: 400 });
-  const rows = sanitize(applyFilters(await readRows(module), req, module));
+  const reportModule = req.nextUrl.searchParams.get("module") || "pluviometrie";
+  if (!TABLES[reportModule]) return NextResponse.json({ ok: false, error: "Module invalide" }, { status: 400 });
+  const rows = sanitize(applyFilters(await readRows(reportModule), req, reportModule));
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(rows);
-  XLSX.utils.book_append_sheet(wb, ws, module.slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, ws, reportModule.slice(0, 31));
   const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-  return new NextResponse(buffer, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${module}_PSORE_V2_4.xlsx"` } });
+  return new NextResponse(buffer, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${reportModule}_PSORE_V2_4.xlsx"` } });
 }
