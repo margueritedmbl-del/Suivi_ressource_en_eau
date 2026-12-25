@@ -17,9 +17,9 @@ function number(v: unknown) {
   return x && Number.isFinite(Number(x)) ? Number(x) : null;
 }
 export function readingTime(r: HydroRow) {
-  const raw = text(r.heure_observation || r.heure_mesure || r.heure || r.time || r.timestamp);
+  const raw = text(r.heure_observation || r.heure_mesure || r.heure_lecture || r.heure || r.time || r.periode || r.timestamp);
   const m = raw.match(/(?:^|T|\s)(\d{1,2}:\d{2})(?::(\d{2}))?/);
-  return m ? m[1].padStart(5, "0") + ":" + (m[2] || "00") : "";
+  return m ? m[1].padStart(5, "0") + ":" + (m[2] || "00") : norm(r.periode);
 }
 function calendarDate(v: string) {
   return (

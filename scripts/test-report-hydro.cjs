@@ -111,6 +111,11 @@ assert.equal(rainStats.rainyDays, 1);
 assert.equal(rainStats.monthly[0].value, 15);
 const limni = ["07:00", "18:00"].map((h, i) => ({ ...a[0], heure_observation: h, hauteur_eau: 10 + i }));
 assert.equal(quality(limni, "limnimetrie").filter((r) => r.__usable).length, 2);
+for (const heights of [[10,10],[10,11]]) {
+  const periods = ["Matin", "Soir"].map((periode,i)=>({...a[0],periode,hauteur_eau:heights[i]}));
+  const data = quality([...periods,{...periods[0],periode:" MATIN "}],"limnimetrie");
+  assert.deepEqual(data.map(r=>r.__status),["Validée","Validée","Doublon"]);
+}
 const rect = (a, b) => [
   [a, a],
   [b, a],

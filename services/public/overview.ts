@@ -15,7 +15,7 @@ export function summarizeHydro(module:HydroModule,rows:HydroRow[],today:string){
   for(const row of rows){
     const station=String(row.code_site||row.code_station||row.code_piezo||"").trim(),day=date(row.date_observation),value=number(row[fields[module]]);
     if(!station||!day||day>today||value===null||(module==="pluviometrie"&&value<0))continue;
-    const key=JSON.stringify([station,day,row.heure_observation||row.heure||"",value]);if(seen.has(key))continue;seen.add(key);
+    const key=JSON.stringify([station,day,row.heure_observation||row.heure_lecture||row.heure||String(row.periode||"").trim().toLowerCase(),value]);if(seen.has(key))continue;seen.add(key);
     measurements++;stations.add(station);if(!lastDate||day>lastDate)lastDate=day;
     if(day<dates[0])continue;
     const byStation=daily.get(day)||new Map<string,number[]>(),values=byStation.get(station)||[];values.push(value);byStation.set(station,values);daily.set(day,byStation);
