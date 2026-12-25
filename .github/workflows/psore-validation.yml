@@ -1,0 +1,39 @@
+name: Validation PSORE
+"on":
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  controles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: offline-build-placeholder
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run verify:project
+      - run: npm run verify:render
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Tests de régression hors production
+        shell: bash
+        run: |
+          for test_file in scripts/test-*.cjs; do
+            node "$test_file"
+          done
+      - run: npm run build
+      - name: Vérifier la construction Docker de Render
+        run: |
+          git archive --format=tar HEAD | docker build --build-arg NEXT_PUBLIC_SUPABASE_URL \
+            --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY \
+            -t psore-test:local -
