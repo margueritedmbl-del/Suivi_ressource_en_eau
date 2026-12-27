@@ -111,10 +111,16 @@ assert.equal(rainStats.rainyDays, 1);
 assert.equal(rainStats.monthly[0].value, 15);
 const limni = ["07:00", "18:00"].map((h, i) => ({ ...a[0], heure_observation: h, hauteur_eau: 10 + i }));
 assert.equal(quality(limni, "limnimetrie").filter((r) => r.__usable).length, 2);
-for (const heights of [[10,10],[10,11]]) {
-  const periods = ["Matin", "Soir"].map((periode,i)=>({...a[0],periode,hauteur_eau:heights[i]}));
-  const data = quality([...periods,{...periods[0],periode:" MATIN "}],"limnimetrie");
-  assert.deepEqual(data.map(r=>r.__status),["Validée","Validée","Doublon"]);
+for (const heights of [
+  [10, 10],
+  [10, 11],
+]) {
+  const periods = ["Matin", "Soir"].map((periode, i) => ({ ...a[0], periode, hauteur_eau: heights[i] }));
+  const data = quality([...periods, { ...periods[0], periode: " MATIN " }], "limnimetrie");
+  assert.deepEqual(
+    data.map((r) => r.__status),
+    ["Validée", "Validée", "Doublon"],
+  );
 }
 const rect = (a, b) => [
   [a, a],
@@ -136,6 +142,7 @@ mocks["@/lib/auth-server"] = {
       ? { ctx: { role: actor } }
       : { response: new Response("", { status: actor ? 403 : 401 }) },
 };
+mocks["@/services/points-eau/analytics"] = {};
 const rows = { piezometrie: [...a, ...b], pluviometrie: rain, limnimetrie: limni };
 mocks["@/lib/hydro-data"] = {
   loadHydroRows: async (m) => ({ rows: rows[m], historicalRows: rows[m], futureRows: [], rejected: 0 }),
@@ -164,6 +171,21 @@ async function run() {
     assert.equal((await get(ep)).status, 403);
     actor = p.ROLE_ADMIN;
     assert.equal((await get(ep, { start: "2025-10-10", end: "2025-01-01" })).status, 400);
+  }
+  for (const ep of ["reports/export", "reports/export-v2"]) {
+    actor = null;
+    assert.equal((await get(ep)).status, 401);
+    actor = p.ROLE_DNH;
+    assert.equal((await get(ep, { public: "1" })).status, 403);
+    assert.equal((await get(ep, { module: "sous_bassin", sb: "102" })).status, 403);
+    const response = await get(ep, {
+      format: "csv",
+      start: "2025-08-02",
+      end: "2025-08-03",
+      site: first.code,
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.text()).split("\n").length, 3);
   }
   actor = p.ROLE_DNH;
   for (const ep of [decision, source, v4])
@@ -215,6 +237,24 @@ async function run() {
     assert.equal(r.status, 200);
     const data = sheet(Buffer.from(await r.arrayBuffer()))[0];
     assert.equal(data.Sites_restaures, n);
+    if (sb === "102") {
+      assert.equal(data.Evolution_nappe_pct, 20);
+      const filtered = await get(decision, {
+        module: "sous_bassin",
+        sb,
+        format: "xlsx",
+        start: "2025-08-02",
+        commune: "all",
+      });
+      const slice = sheet(Buffer.from(await filtered.arrayBuffer()))[0];
+      assert.equal(slice.Sites_restaures, n);
+      assert(Math.abs(slice.Evolution_nappe_pct - 100 / 9) < 0.0001);
+      assert.match(slice.Qualite_piezo, /2 sur 2/);
+      const dry = await get(decision, { module: "sous_bassin", sb, format: "xlsx", end: "2025-07-01" });
+      const empty = sheet(Buffer.from(await dry.arrayBuffer()))[0];
+      assert.equal(empty.Evolution_nappe_pct, undefined);
+      assert.equal(empty.Sites_restaures, n);
+    }
     assert(Math.abs(data.Surface_restauree_ha - ha) < 0.01, JSON.stringify(data));
     console.log(sb, n, data.Surface_restauree_ha);
   }

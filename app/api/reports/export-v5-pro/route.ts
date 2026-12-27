@@ -1,6 +1,7 @@
 import { decisionMap } from "@/lib/report-map";
 import {
   quality,
+  qualityNote,
   reportParams,
   invalidPeriod,
   reportRows,
@@ -88,7 +89,8 @@ function trend(rate: number | null) {
   return { label: "Baisse marquée", color: C.red };
 }
 function analytics(rows: any[], m: M) {
-  const u = quality(rows, m).filter((r) => r.__usable),
+  const checked = quality(rows, m),
+    u = checked.filter((r) => r.__usable),
     by = new Map<string, any[]>();
   for (const r of u) {
     const a = by.get(station(r)) || [];
@@ -127,7 +129,7 @@ function analytics(rows: any[], m: M) {
     max = all.length ? Math.max(...all) : null,
     min = all.length ? Math.min(...all) : null,
     rainy = new Set(u.filter((r) => (n(r[CFG[m].v]) || 0) >= 0.1).map((r) => d(r.date_observation))).size;
-  return { u, st, avg, total, max, min, rainy };
+  return { note: qualityNote(checked), u, st, avg, total, max, min, rainy };
 }
 function territory(rows: any[], sp: URLSearchParams) {
   const q = sp.get("communes");
@@ -337,7 +339,7 @@ async function pdf(a: any, m: M, sp: URLSearchParams, terr: string, per: string)
   );
   p.setFontSize(7);
   p.setTextColor(...rgb(C.gray));
-  p.text("Observations retenues : " + a.u.length + "    /    Stations : " + a.st.length, 12, 166);
+  p.text(a.note + "   /   Stations : " + a.st.length, 12, 166);
   p.text(
     m === "piezometrie"
       ? "Une diminution de la profondeur indique une remontée de la nappe. Il faut deux relevés par station pour mesurer une évolution."
@@ -472,6 +474,7 @@ function docx(a: any, m: M, terr: string, per: string) {
       children: [new TextRun({ text: "À retenir pour la décision", bold: true, size: 24, color: "0877B9" })],
     }),
     new Paragraph(S.text),
+    new Paragraph(a.note),
     new Paragraph({
       children: [new TextRun({ text: "Détail par station", bold: true, size: 24, color: "0877B9" })],
     }),

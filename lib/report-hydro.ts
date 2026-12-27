@@ -17,7 +17,9 @@ function number(v: unknown) {
   return x && Number.isFinite(Number(x)) ? Number(x) : null;
 }
 export function readingTime(r: HydroRow) {
-  const raw = text(r.heure_observation || r.heure_mesure || r.heure_lecture || r.heure || r.time || r.periode || r.timestamp);
+  const raw = text(
+    r.heure_observation || r.heure_mesure || r.heure_lecture || r.heure || r.time || r.periode || r.timestamp,
+  );
   const m = raw.match(/(?:^|T|\s)(\d{1,2}:\d{2})(?::(\d{2}))?/);
   return m ? m[1].padStart(5, "0") + ":" + (m[2] || "00") : norm(r.periode);
 }
@@ -290,4 +292,9 @@ export function rainSummary(rows: HydroRow[]) {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([label, b]) => ({ label, value: mean([...b.values()]) })),
   };
+}
+
+export function qualityNote(rows: HydroRow[]) {
+  const count = (status: string) => rows.filter((r) => r.__status === status).length;
+  return `Mesures retenues : ${count("Validée")} sur ${rows.length}   /   Doublons : ${count("Doublon")}   /   À vérifier : ${count("À vérifier")}   /   Rejetées : ${count("Rejetée")}`;
 }

@@ -2,6 +2,7 @@ import { decisionMap } from "@/lib/report-map";
 import { inside, restorationShare } from "@/lib/report-basin";
 import {
   quality,
+  qualityNote,
   reportParams,
   invalidPeriod,
   reportRows,
@@ -89,7 +90,7 @@ function splitParam(v: string) {
   return v
     .split(",")
     .map((x) => normalize(x))
-    .filter(Boolean);
+    .filter((x) => x && x !== "all");
 }
 function territoryLabel(rows: any[], sp: URLSearchParams) {
   const selected = splitParam(sp.get("communes") || sp.get("commune") || "");
@@ -625,6 +626,7 @@ function workbook(module: Hydro, rows: any[], sp: URLSearchParams) {
       { Indicateur: "Maximum (cm)", Valeur: lm.maximum },
       { Indicateur: "Stations suivies", Valeur: lm.stations.length },
     );
+  summary.push({ Indicateur: "Contrôle des relevés filtrés", Valeur: qualityNote(rows) });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), "Synthèse décisionnelle");
   if (pz) {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pz.communes), "Communes");
@@ -817,6 +819,9 @@ async function subPdf(x: any, start: string, end: string, sp: URLSearchParams) {
   p.setFont("helvetica", "normal");
   p.setFontSize(7);
   p.text(p.splitTextToSize(integratedDecision(x), 130), 12, 151);
+  p.setFontSize(6);
+  const labels = { piezometrie: "Nappe", pluviometrie: "Pluie", limnimetrie: "Cours d'eau" };
+  HYDRO.forEach((m, i) => p.text(labels[m] + " - " + qualityNote(x.modules[m]), 12, 182 + i * 5));
   const all = HYDRO.flatMap((module) =>
     x.modules[module].filter((r: any) => r.__usable !== false).map((r: any) => ({ ...r, __module: module })),
   );
@@ -875,6 +880,9 @@ export async function GET(req: NextRequest) {
           Evolution_nappe_m: x.pz.evolution,
           Evolution_nappe_pct: x.pz.taux,
           Moyenne_taux_communaux_pct: x.pz.moyenneCommunes,
+          Qualite_piezo: qualityNote(x.modules.piezometrie),
+          Qualite_pluie: qualityNote(x.modules.pluviometrie),
+          Qualite_limni: qualityNote(x.modules.limnimetrie),
           Tendance: x.pz.tendance.label,
           Pluie_moyenne_mm: x.pl.average,
           Cumul_moyen_par_station_mm: x.pl.total,
@@ -899,15 +907,43 @@ export async function GET(req: NextRequest) {
           new Paragraph(`Périmètre : ${x.territory} · Période : ${summary[0].Periode}`),
           new Paragraph({ text: "À retenir pour la décision", heading: HeadingLevel.HEADING_1 }),
           new Paragraph(integratedDecision(x)),
-          new Paragraph(
-            `Surface : ${fmt(x.basinHa)} ha · restaurée : ${fmt(x.restoredHa)} ha · taux : ${fmt(x.density)} % · sites : ${x.sites}.`,
+          new Paragraph({ text: "Restauration par technique", heading: HeadingLevel.HEADING_2 }),
+          ...(x.technologies.length
+            ? x.technologies.map(
+                (r: any) =>
+                  new Paragraph(`${r.technology} · ${r.sites} site(s) · ${fmt(r.area)} ha dans le périmètre`),
+              )
+            : [new Paragraph("Aucune intervention recensée dans le périmètre.")]),
+          new Paragraph({ text: "Évolution de la nappe par commune", heading: HeadingLevel.HEADING_2 }),
+          ...(x.pz.communes.length
+            ? x.pz.communes.map(
+                (c) =>
+                  new Paragraph(
+                    `${c.commune} · ${c.stations} station(s) · ${c.mesures} relevés · ${signed(c.evolution)} m · ${c.taux == null ? "taux non calculable" : signed(c.taux, 1) + " %"}`,
+                  ),
+              )
+            : [new Paragraph("Aucune station ne dispose de deux mesures exploitables.")]),
+          new Paragraph({ text: "Pluviométrie par station", heading: HeadingLevel.HEADING_2 }),
+          ...x.pl.stations.map(
+            (s) =>
+              new Paragraph(
+                `${s.code} · ${s.localite} · ${fmt(s.cumul)} mm sur ${s.jours_observes} jour(s) observé(s)`,
+              ),
           ),
-          new Paragraph(
-            `Évolution nappe : ${signed(x.pz.evolution)} m (${signed(x.pz.taux, 1)} %) · tendance : ${x.pz.tendance.label}.`,
+          new Paragraph({
+            text: "Niveau du cours d’eau au droit de chaque station",
+            heading: HeadingLevel.HEADING_2,
+          }),
+          ...x.lm.stations.map(
+            (s) =>
+              new Paragraph(
+                `${s.code} · ${s.cours_eau} · moyenne de ${fmt(s.moyenne)} cm sur ${s.mesures} lecture(s)`,
+              ),
           ),
-          new Paragraph(
-            `Pluie moyenne : ${fmt(x.pl.average)} mm · cumul moyen par station : ${fmt(x.pl.total)} mm · jours pluvieux : ${x.pl.rainyDays}.`,
-          ),
+          new Paragraph({ text: "Contrôle des relevés dans le périmètre", heading: HeadingLevel.HEADING_2 }),
+          new Paragraph("Piézométrie · " + qualityNote(x.modules.piezometrie)),
+          new Paragraph("Pluviométrie · " + qualityNote(x.modules.pluviometrie)),
+          new Paragraph("Limnimétrie · " + qualityNote(x.modules.limnimetrie)),
         ];
         return new Response(
           new Uint8Array(await Packer.toBuffer(new Document({ sections: [{ children }] }))),
